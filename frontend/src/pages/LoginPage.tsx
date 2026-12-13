@@ -47,8 +47,17 @@ export default function LoginPage() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
       <form onSubmit={handleSubmit} className={`${cardClass} w-full max-w-sm p-6 shadow-sm`}>
-        <h1 className="text-xl font-bold">Terabits</h1>
-        <p className="mb-5 text-xs text-slate-500">Plataforma de Deploy</p>
+        <div className="mb-5 flex items-center gap-2.5">
+          <span className="grid h-9 w-9 place-items-center rounded-[10px] bg-[linear-gradient(135deg,#ff6a3d,#ffb23d)]">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#14100a" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M12 19V6M6 11l6-6 6 6" />
+            </svg>
+          </span>
+          <div>
+            <h1 className="text-xl font-extrabold leading-tight">Terabits Deploy</h1>
+            <p className="text-xs text-slate-500">Acesse o painel da equipe</p>
+          </div>
+        </div>
 
         {!isLogin && (
           <>

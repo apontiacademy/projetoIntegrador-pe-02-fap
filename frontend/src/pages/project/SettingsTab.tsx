@@ -25,7 +25,7 @@ export default function SettingsTab() {
         </div>
       </div>
 
-      <div className="rounded-lg border border-red-200 bg-red-50 p-5">
+      <div className="rounded-2xl border border-red-200 bg-red-50 p-5">
         <h2 className="text-sm font-semibold text-red-800">Excluir projeto</h2>
         <p className="mb-3 mt-1 text-xs text-red-700">
           Indisponível por enquanto: a API ainda não tem a rota para excluir aplicações.
