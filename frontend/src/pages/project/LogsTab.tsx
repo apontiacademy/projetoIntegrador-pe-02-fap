@@ -74,7 +74,7 @@ export default function LogsTab() {
           A aplicação ainda não foi publicada. Faça um deploy para ver os logs do container.
         </p>
       ) : (
-        <pre className="h-80 overflow-auto rounded-md bg-slate-900 p-4 font-mono text-xs leading-5 text-slate-100">
+        <pre className="h-80 overflow-auto rounded-xl border border-slate-200 bg-[#0d1117] p-4 font-mono text-xs leading-5 text-[#d7deea]">
           {logs || 'Sem logs para exibir.'}
         </pre>
       )}

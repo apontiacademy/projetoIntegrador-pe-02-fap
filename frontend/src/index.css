@@ -1,5 +1,74 @@
+@import url("https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap");
 @import "tailwindcss";
+
+/* Tema escuro Terabits Deploy.
+   Em vez de mexer em cada tela, trocamos a paleta do Tailwind:
+   as classes continuam as mesmas (bg-white, text-slate-900...), só as cores mudam. */
+@theme {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+
+  /* bordas de alertas e etapas */
+  --color-red-200: rgba(248, 113, 113, 0.35);
+  --color-red-300: rgba(248, 113, 113, 0.5);
+  --color-green-200: rgba(52, 211, 153, 0.35);
+  --color-green-300: rgba(52, 211, 153, 0.5);
+  --color-amber-200: rgba(251, 191, 36, 0.35);
+  --color-amber-300: rgba(251, 191, 36, 0.5);
+
+  
+  /* superfícies */
+  --color-white: #151a24;
+  --color-slate-50: rgba(255, 255, 255, 0.03);
+  --color-slate-100: rgba(255, 255, 255, 0.07);
+  --color-slate-200: rgba(255, 255, 255, 0.09);
+  --color-slate-300: rgba(255, 255, 255, 0.18);
+
+  /* textos (escala invertida: 900 vira o texto mais claro) */
+  --color-slate-400: #7d879a;
+  --color-slate-500: #8b95a8;
+  --color-slate-600: #9aa5b8;
+  --color-slate-700: #c3cad8;
+  --color-slate-800: #dfe4ee;
+  --color-slate-900: #e9edf5;
+  --color-slate-950: #f4f6fa;
+
+  /* destaque: azul vira laranja */
+  --color-blue-50: rgba(255, 106, 61, 0.14);
+  --color-blue-100: rgba(255, 106, 61, 0.2);
+  --color-blue-500: #ff8a5c;
+  --color-blue-600: #ffb23d;
+  --color-blue-700: #ff6a3d;
+  --color-blue-800: #ff8a5c;
+
+  /* status */
+  --color-green-50: rgba(52, 211, 153, 0.12);
+  --color-green-100: rgba(52, 211, 153, 0.15);
+  --color-green-600: #34d399;
+  --color-green-700: #34d399;
+  --color-green-800: #34d399;
+  --color-amber-50: rgba(251, 191, 36, 0.12);
+  --color-amber-100: rgba(251, 191, 36, 0.15);
+  --color-amber-600: #fbbf24;
+  --color-amber-700: #fbbf24;
+  --color-amber-800: #fbbf24;
+  --color-red-50: rgba(248, 113, 113, 0.12);
+  --color-red-100: rgba(248, 113, 113, 0.15);
+  --color-red-600: #f87171;
+  --color-red-700: #f87171;
+  --color-red-800: #fb8f8f;
+}
+
+:root {
+  color-scheme: dark;
+}
 
 body {
   -webkit-font-smoothing: antialiased;
+  min-height: 100vh;
+  color: #e9edf5;
+  background:
+    radial-gradient(900px 500px at 85% -10%, rgba(79, 107, 255, 0.18), transparent 60%),
+    radial-gradient(700px 420px at 0% 100%, rgba(255, 106, 61, 0.14), transparent 60%),
+    #0a0c11;
+  background-attachment: fixed;
 }

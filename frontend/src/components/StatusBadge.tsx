@@ -13,7 +13,9 @@ const STYLES: Record<ProjectStatus, { label: string; className: string }> = {
 export default function StatusBadge({ status }: { status: ProjectStatus }) {
   const s = STYLES[status]
   return (
-    <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${s.className}`}>
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-bold before:h-1.5 before:w-1.5 before:rounded-full before:bg-current before:content-[''] ${s.className}`}
+    >
       {s.label}
     </span>
   )
