@@ -1,9 +1,7 @@
 @import url("https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap");
 @import "tailwindcss";
 
-/* Tema escuro Terabits Deploy.
-   Em vez de mexer em cada tela, trocamos a paleta do Tailwind:
-   as classes continuam as mesmas (bg-white, text-slate-900...), só as cores mudam. */
+/* Tema escuro Terabits Deploy. */
 @theme {
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
 
