@@ -1,77 +1,148 @@
-# 🚀 Terabits Deploy Platform — PaaS & Automação DevSecOps
+# 🚀 Terabits Deploy Platform
 
-Plataforma self-service de deploy e automação de infraestrutura projetada para simplificar e padronizar o ciclo de entrega de aplicações (estilo Render/Vercel/Railway) em infraestrutura Linux de baixo custo.
+Plataforma self-service para publicar aplicações em um servidor Linux com Docker, no estilo Render, Vercel ou Railway. O desenvolvedor cadastra o repositório, configura as variáveis de ambiente e acompanha os deploys pelo navegador, sem acessar o servidor por SSH.
 
-A solução elimina intervenções manuais e o acesso SSH direto de desenvolvedores aos servidores, orquestrando todo o fluxo desde o disparo da esteira CI/CD até a publicação em contêineres Docker isolados com rollback instantâneo e gestão criptografada de segredos.
-
----
-
-### 🏗️ Arquitetura & Fluxo de Execução
-
-1. **Painel Web (Next.js / React):** Cadastro de aplicações conectadas ao GitHub, gerenciamento de variáveis de ambiente, acompanhamento de status em tempo real, logs e rollback.
-2. **Orquestrador Backend (Java/Spring Boot ou Node.js/TypeScript):** Controla a alocação dinâmica de portas, cifra segredos em repouso (`AES-256-GCM`), dispara pipelines via API REST do GitHub (`workflow_dispatch`) e executa operações remotas via SSH/SFTP.
-3. **Esteira CI/CD & DevSecOps (GitHub Actions + GHCR):** Executa análise de segredos, testes automatizados, scan de vulnerabilidades de contêineres e publica imagens imutáveis no *GitHub Container Registry* (`ghcr.io`).
-4. **Ambiente de Execução (VPS Linux / Docker):** Recebe o arquivo `.env` restrito (`chmod 600`) via SFTP, realiza o `docker pull` da tag versionada e substitui o contêiner em execução com validação automática de `/health`.
+Projeto Integrador FAP / Aponti 2026. **Em desenvolvimento:** veja [Estado atual](#-estado-atual).
 
 ---
 
-### 🛠️ Stack Tecnológica
+## 🏗️ Arquitetura
+
+1. **Painel web (React + Vite):** cadastro de projetos, variáveis de ambiente, histórico de deploys, logs e rollback.
+2. **API (Java + Spring Boot):** autenticação, alocação de portas, cifragem das variáveis, disparo do workflow no GitHub e execução de comandos na VPS por SSH/SFTP.
+3. **GitHub Actions:** o workflow do repositório da aplicação gera a imagem Docker, publica no GitHub Container Registry (`ghcr.io`) e avisa a API por webhook.
+4. **VPS (Linux + Docker):** recebe o arquivo `.env` (`chmod 600`), baixa a imagem e substitui o contêiner em execução. No ambiente local ela é simulada em um contêiner.
 
 | Camada | Tecnologias |
 | :--- | :--- |
-| **Backend (Core & SSH Engine)** | Java (Spring Boot) ou Node.js (NestJS/Express) — REST API, JWT & cliente SSH/SFTP |
-| **Frontend (Dashboard)** | Next.js, React, TypeScript, Tailwind CSS |
-| **Banco de Dados** | PostgreSQL |
-| **CI/CD & Container Registry** | GitHub Actions (`workflow_dispatch`), GitHub Container Registry (GHCR) |
-| **Infraestrutura & Runtime** | Linux, Docker, Docker Compose, OpenSSH |
-| **Segurança (DevSecOps)** | Criptografia `AES-256-GCM`, isolamento via `--env-file` (`chmod 600`), sanitização de comandos SSH, Gitleaks & Trivy |
+| Frontend | React, TypeScript, Vite, Tailwind CSS, React Router |
+| Backend | Java 21, Spring Boot, Spring Security (JWT), Spring Data JPA, JSch |
+| Banco de dados | PostgreSQL 16 com Flyway |
+| Infraestrutura | Docker, Docker Compose, OpenSSH |
+
+### Estrutura do repositório
+
+```
+backend/    API Spring Boot
+frontend/   Painel web
+infra/      VPS simulada, chaves SSH locais e scripts
+.github/    Workflow do GitHub Actions
+```
 
 ---
 
-### ✨ Funcionalidades Principais
+## ▶️ Como rodar localmente
 
-- **Deploy Automatizado Ponta a Ponta:** Disparo de builds remotos no GitHub Actions com publicação versionada no GHCR e deploy automático via SSH.
-- **Gestão Segura de Variáveis de Ambiente:** Criptografia autenticada `AES-256-GCM` no banco de dados e injeção exclusiva via `--env-file` (sem exposição de segredos em argumentos de linha de comando).
-- **Rollback em 1 Clique:** Restauração imediata de versões anteriores reutilizando tags imutáveis já armazenadas no GHCR, sem necessidade de rebuild.
-- **Visualização de Logs sem SSH:** Consulta segura da saída dos contêineres (`stdout`/`stderr`) diretamente pela interface web.
-- **Alocação Dinâmica de Portas:** Mapeamento automático e isolado de portas externas por aplicação hospedada.
+### Pré-requisitos
 
+- Docker com Docker Compose (no Windows e no macOS, o Docker Desktop aberto)
+- Java (JDK) 21
+- Node.js 20.19 ou superior, ou 22.12 ou superior
+- Git e cliente OpenSSH
 
-## Configuração da chave SSH
+### 1. Gerar a chave SSH (só na primeira vez)
 
-A VPS simulada utiliza autenticação SSH por chave pública, sem necessidade de senha.
-
-### 1. Gerar o par de chaves
-
-Execute na raiz do projeto, caso as chaves ainda não existam:
+Na raiz do projeto, caso `infra/keys/id_ed25519` ainda não exista:
 
 ```bash
 ssh-keygen -t ed25519 -f infra/keys/id_ed25519 -N "" -C "terabits-platform-api"
-```
-
-O comando gera dois arquivos:
-
-- `id_ed25519`: chave privada, utilizada para acessar a VPS.
-- `id_ed25519.pub`: chave pública, disponibilizada à VPS para autenticação.
-
-### 2. Permissões da chave privada
-
-No Linux, WSL ou Git Bash, execute:
-
-```bash
 chmod 600 infra/keys/id_ed25519
 ```
 
-No Windows PowerShell, essa etapa não utiliza o comando `chmod`. A chave deve permanecer acessível somente ao usuário autorizado.
+No Windows PowerShell, use `-N '""'` no primeiro comando e ignore o `chmod`.
 
-### 3. Acessar a VPS simulada
+> Nunca compartilhe nem faça commit da chave privada.
 
-Com a VPS em execução, utilize:
+### 2. Subir o banco e a VPS simulada
 
 ```bash
-ssh -i infra/keys/id_ed25519 -p 2222 deploy-terabits@localhost
+docker compose up -d --build
+docker compose ps
 ```
 
-Na primeira conexão, confirme a autenticidade do host digitando `yes`.
+### 3. Subir o backend
 
-**Importante:** nunca envie ou versione a chave privada `id_ed25519`. Os arquivos de chave devem permanecer ignorados pelo Git.
+```bash
+cd backend
+DB_PORT=5434 sh mvnw spring-boot:run
+```
+
+No Windows PowerShell:
+
+```powershell
+cd backend
+$env:DB_PORT=5434
+./mvnw spring-boot:run
+```
+
+O PostgreSQL do Docker fica na porta **5434**, por isso o `DB_PORT`.
+
+### 4. Subir o frontend
+
+Em outro terminal, a partir da raiz:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+| Serviço | Endereço |
+| :--- | :--- |
+| Painel web | <http://localhost:5173> |
+| API | <http://localhost:8080> |
+| Swagger | <http://localhost:8080/swagger-ui.html> |
+
+Não há usuário pronto no banco: na tela de login, use **Criar conta**.
+
+### Parar
+
+`Ctrl + C` nos terminais do backend e do frontend, depois `docker compose down` na raiz. Os dados são preservados; a opção `-v` apaga o banco.
+
+---
+
+## ⚙️ Variáveis de ambiente
+
+Há valores padrão para o ambiente local. **Fora dele, defina todos os segredos.** O backend não lê um arquivo `.env` sozinho: exporte as variáveis no terminal ou configure na sua IDE.
+
+| Variável | Padrão | Para quê |
+| :--- | :--- | :--- |
+| `DB_HOST`, `DB_PORT`, `DB_NAME` | `localhost`, `5432`, `terabits_platform` | Endereço do banco (use `DB_PORT=5434` com o Docker) |
+| `DB_USER`, `DB_PASSWORD` | usuário e senha do `docker-compose.yml` | Credenciais do banco |
+| `JWT_SECRET` | valor de desenvolvimento | Assinatura dos tokens de login |
+| `AES_MASTER_KEY` | valor de desenvolvimento | Chave de 64 caracteres hexadecimais que cifra as variáveis das aplicações |
+| `GITHUB_TOKEN` | vazio | Disparo dos workflows; sem ele, nada é disparado |
+| `GITHUB_WEBHOOK_SECRET` | valor de desenvolvimento | Validação da assinatura do webhook |
+| `VPS_HOST`, `VPS_SSH_PORT`, `VPS_USER` | `localhost`, `2222`, `deploy-terabits` | Acesso SSH à VPS |
+| `VPS_KEY_PATH` | `./infra/keys/id_ed25519` | Chave privada SSH |
+| `VITE_API_URL` | `http://localhost:8080/api` | Endereço da API usado pelo frontend (`frontend/.env`) |
+
+---
+
+## 📌 Estado atual
+
+**Disponível**
+
+- Cadastro e login com e-mail e senha
+- Cadastro e listagem de projetos, com porta externa alocada entre 4000 e 4020
+- Variáveis de ambiente cifradas com AES-256-GCM (a API não devolve os valores)
+- Histórico de deploys, rollback para uma imagem anterior e logs do contêiner
+
+**Em andamento ou pendente**
+
+- Login com GitHub: o botão já está no painel, a API ainda não tem a rota
+- Permissão por dono do projeto: hoje qualquer usuário logado acessa todos os projetos
+- Workflow de build e publicação da imagem: o atual só valida os parâmetros, e os nomes enviados pela API ainda não batem com os que ele espera
+- Deploy completo no ambiente local: depende de `GITHUB_TOKEN` e de o GitHub alcançar `/api/webhooks/github` por uma URL pública. Sem isso, o deploy fica em **Em fila**
+- Editar e excluir projetos
+- Verificação de saúde (`/health`) depois do deploy, análise de segredos e varredura de vulnerabilidades
+
+> ⚠️ A VPS simulada usa o Docker da sua máquina, o que dá a ela privilégios elevados. Use apenas em desenvolvimento.
+
+---
+
+## 📚 Mais informações
+
+- [Backend: endpoints e testes](backend/README.md)
+- [Frontend: passo a passo detalhado e problemas comuns](frontend/README.md)
+- [VPS simulada: acesso e logs](infra/vps-simulada/README.md)
