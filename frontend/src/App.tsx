@@ -10,11 +10,13 @@ import VariablesTab from './pages/project/VariablesTab'
 import HistoryTab from './pages/project/HistoryTab'
 import LogsTab from './pages/project/LogsTab'
 import SettingsTab from './pages/project/SettingsTab'
+import AuthCallbackPage from './pages/AuthCallbackPage'
 
 export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/auth/callback" element={<AuthCallbackPage />} />
       <Route element={<ProtectedRoute />}>
         <Route element={<Layout />}>
           <Route index element={<Navigate to="/projetos" replace />} />
