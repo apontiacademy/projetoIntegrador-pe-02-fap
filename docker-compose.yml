@@ -1,25 +1,31 @@
 services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: terabits-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: terabits_platform
+      POSTGRES_USER: terabits
+      POSTGRES_PASSWORD: terabits_secret
+    ports:
+      - "5434:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+
   vps-simulada:
     build:
       context: ./infra/vps-simulada
       dockerfile: Dockerfile
-
     container_name: terabits-vps
-
     restart: unless-stopped
-
     ports:
       - "2222:22"
-
+      - "4000-4020:4000-4020"
     volumes:
-      # Permite utilizar o Docker Engine do computador
       - /var/run/docker.sock:/var/run/docker.sock
-
-      # Disponibiliza a chave pública para autenticação SSH
       - ./infra/keys/id_ed25519.pub:/tmp/id_ed25519.pub:ro
-
-      # Mantém os arquivos das aplicações
       - vps-apps:/opt/terabits/apps
 
 volumes:
   vps-apps:
+  postgres-data:

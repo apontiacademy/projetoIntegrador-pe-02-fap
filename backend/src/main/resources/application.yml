@@ -1,0 +1,39 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: backend-terabits
+
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:terabits_platform}
+    username: ${DB_USER:terabits}
+    password: ${DB_PASSWORD:terabits_secret}
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: true
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+terabits:
+  security:
+    jwt-secret: ${JWT_SECRET:404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970}
+    jwt-expiration-ms: 86400000
+    aes-master-key: ${AES_MASTER_KEY:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef}
+  github:
+    token: ${GITHUB_TOKEN:}
+    webhook-secret: ${GITHUB_WEBHOOK_SECRET:terabits-webhook-secret}
+  vps:
+    host: ${VPS_HOST:localhost}
+    port: ${VPS_SSH_PORT:2222}
+    username: ${VPS_USER:deploy-terabits}
+    private-key-path: ${VPS_KEY_PATH:./infra/keys/id_ed25519}
+    apps-base-dir: /opt/terabits/apps
