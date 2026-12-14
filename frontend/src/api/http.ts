@@ -2,6 +2,9 @@ import { AUTH_EXPIRED_EVENT, getToken } from '../auth/session'
 
 export const BASE_URL: string = import.meta.env.VITE_API_URL ?? 'http://localhost:8080/api'
 
+// Raiz do back-end (sem /api): o login com GitHub usa a rota OAuth2 do Spring Security.
+export const GITHUB_LOGIN_URL = `${BASE_URL.replace(/\/api\/?$/, '')}/oauth2/authorization/github`
+
 export class ApiError extends Error {
   status: number
 
@@ -15,14 +18,15 @@ interface RequestOptions {
   method?: string
   body?: unknown
   auth?: boolean
+  token?: string // token explícito (usado logo após o login com GitHub)
 }
 
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { method = 'GET', body, auth = true } = options
+  const { method = 'GET', body, auth = true, token: tokenOverride } = options
 
   const headers: Record<string, string> = {}
   if (body !== undefined) headers['Content-Type'] = 'application/json'
-  const token = getToken()
+  const token = tokenOverride ?? getToken()
   if (auth && token) headers.Authorization = `Bearer ${token}`
 
   let res: Response

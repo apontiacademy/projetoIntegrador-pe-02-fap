@@ -4,6 +4,7 @@ import type {
   CreateApplicationInput,
   Deployment,
   EnvKey,
+  User,
 } from '../types'
 import { request } from './http'
 
@@ -18,6 +19,9 @@ export const api = {
       body: { name, email, password },
       auth: false,
     }),
+
+  // Usuário logado (usado após o login com GitHub, quando só temos o token)
+  me: (token: string) => request<User>('/auth/me', { token }),
 
   // Projetos
   listApplications: () => request<Application[]>('/applications'),
