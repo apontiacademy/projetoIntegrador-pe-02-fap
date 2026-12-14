@@ -35,6 +35,8 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(
                     "/api/auth/**",
+                    "/oauth2/**",
+                    "/login/oauth2/**",
                     "/api/webhooks/github",
                     "/error",
                     "/v3/api-docs/**",
