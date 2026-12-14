@@ -24,6 +24,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(profile)
   }
 
+  // Login com GitHub: o back devolve só o JWT, então buscamos o perfil em /auth/me.
+  async function loginWithToken(token: string) {
+    const me = await api.me(token)
+    const profile: User = { id: me.id, name: me.name, email: me.email, role: me.role }
+    saveSession(token, profile)
+    setUser(profile)
+  }
+  
   async function login(email: string, password: string) {
     startSession(await api.login(email, password))
   }
@@ -38,7 +46,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, login, register, logout }}>
+    <AuthContext.Provider value={{ user, login, register, loginWithToken, logout }}>
       {children}
     </AuthContext.Provider>
   )
