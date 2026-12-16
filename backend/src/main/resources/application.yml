@@ -31,8 +31,8 @@ terabits:
   github:
     token: ${GITHUB_TOKEN:}
     webhook-secret: ${GITHUB_WEBHOOK_SECRET:terabits-webhook-secret}
-    client-id: ${GITHUB_CLIENT_ID:}
-    client-secret: ${GITHUB_CLIENT_SECRET:}
+    client-id: ${GITHUB_CLIENT_ID:Ov23liFzbisvzjSgsndf}
+    client-secret: ${GITHUB_CLIENT_SECRET:81d4155e02c7af2e7d3c74106690f5a03452c4ff}
   vps:
     host: ${VPS_HOST:localhost}
     port: ${VPS_SSH_PORT:2222}
