@@ -26,7 +26,7 @@ Na raiz do repositório:
     cd backend
     DB_PORT=5434 ./mvnw spring-boot:run
 
-Nota: usando o github de Paulo: DB_PORT=5434 GITHUB_CLIENT_ID=Ov23liFzbisvzjSgsndf GITHUB_CLIENT_SECRET=81d4155e02c7af2e7d3c74106690f5a03452c4ff ./mvnw spring-boot:run
+Nota: usando o github de Paulo: DB_PORT=5434 ./mvnw spring-boot:run
 
 A API ficará disponível em `http://localhost:8080`.
 
