@@ -33,6 +33,12 @@ export interface Application {
   createdAt: string
 }
 
+export interface GitHubRepository {
+  fullName: string
+  isPrivate: boolean
+  defaultBranch: string
+}
+
 export interface EnvKey {
   id: string
   key: string
