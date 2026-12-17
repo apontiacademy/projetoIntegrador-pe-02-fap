@@ -7,6 +7,7 @@ import http.server
 import os
 import pathlib
 import re
+import signal
 import subprocess
 import threading
 import time
@@ -45,7 +46,17 @@ def announce(url):
     print(f"Túnel pronto em {url}. Deixe este terminal aberto; Ctrl+C encerra.", flush=True)
 
 
+def stop(*_):
+    raise KeyboardInterrupt
+
+
 def main():
+    # Uma URL deixada por uma execução anterior já não funciona.
+    URL_FILE.unlink(missing_ok=True)
+    # Fechar o terminal também precisa apagar o arquivo, não só o Ctrl+C.
+    for name in ("SIGTERM", "SIGHUP"):  # SIGHUP não existe no Windows
+        if hasattr(signal, name):
+            signal.signal(getattr(signal, name), stop)
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Proxy)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     tunnel = subprocess.Popen(
