@@ -27,8 +27,6 @@ Projeto Integrador FAP / Aponti 2026. **Em desenvolvimento:** veja [Estado atual
 | `main` | Versão estável |
 | `develop` | Integração: as novidades chegam aqui primeiro |
 
-O painel completo, o login com GitHub, a lista de repositórios e o workflow de publicação estão na `develop` e passam para a `main` quando o Pull Request entre as duas é aprovado. Este README descreve a `develop`.
-
 ### Estrutura do repositório
 
 ```
