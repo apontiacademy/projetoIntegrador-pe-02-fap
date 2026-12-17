@@ -24,7 +24,9 @@ Na raiz do repositório:
 ### 2. Iniciar a API Spring Boot
 
     cd backend
-    ./mvnw spring-boot:run
+    DB_PORT=5434 ./mvnw spring-boot:run
+
+Nota: usando o github de Paulo: DB_PORT=5434 ./mvnw spring-boot:run
 
 A API ficará disponível em `http://localhost:8080`.
 
