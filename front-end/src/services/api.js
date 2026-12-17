@@ -405,5 +405,82 @@ export const applicationService = {
     return data.logs;
   },
 };
+const mockGithubRepos = [
+  {
+    id: 1001,
+    name: 'projeto-integrador-fap-2026',
+    fullName: 'ViniciusS4ntos/projeto-integrador-fap-2026',
+    description: 'Projeto Integrador FAP DevOps',
+    htmlUrl: 'https://github.com/ViniciusS4ntos/projeto-integrador-fap-2026',
+    cloneUrl: 'https://github.com/ViniciusS4ntos/projeto-integrador-fap-2026.git',
+    defaultBranch: 'main',
+    privateRepo: false,
+    language: 'JavaScript',
+  },
+  {
+    id: 1002,
+    name: 'iplook',
+    fullName: 'ViniciusS4ntos/iplook',
+    description: 'Consulta de IP e rede',
+    htmlUrl: 'https://github.com/ViniciusS4ntos/iplook',
+    cloneUrl: 'https://github.com/ViniciusS4ntos/iplook.git',
+    defaultBranch: 'main',
+    privateRepo: false,
+    language: 'Python',
+  },
+  {
+    id: 1003,
+    name: 'helper-network-linux',
+    fullName: 'ViniciusS4ntos/helper-network-linux',
+    description: 'Utilitários de rede para Linux',
+    htmlUrl: 'https://github.com/ViniciusS4ntos/helper-network-linux',
+    cloneUrl: 'https://github.com/ViniciusS4ntos/helper-network-linux.git',
+    defaultBranch: 'main',
+    privateRepo: true,
+    language: 'Shell',
+  },
+];
+
+export const githubService = {
+  async listRepos() {
+    if (USE_MOCK) {
+      await delay(250);
+      return mockGithubRepos;
+    }
+    const { data } = await api.get('/github/repos');
+    return Array.isArray(data) ? data : [];
+  },
+
+  async importRepo({ fullName, appName, branch }) {
+    if (USE_MOCK) {
+      await delay(300);
+      const [repoOwner = '', repoName = ''] = String(fullName || '').split('/');
+      const apps = loadMockApps();
+      const exists = apps.some(
+        (a) => `${a.repoOwner}/${a.repoName}`.toLowerCase() === String(fullName).toLowerCase()
+      );
+      if (exists) {
+        const err = new Error('Esse repositório já foi importado.');
+        err.response = { status: 409, data: { message: 'Repositório já importado.' } };
+        throw err;
+      }
+      return applicationService.create({
+        name: appName || repoName,
+        repoOwner,
+        repoName,
+        branch: branch || 'main',
+        workflowFile: 'deploy.yml',
+        internalPort: 3000,
+      });
+    }
+
+    const { data } = await api.post('/github/repos/import', {
+      fullName,
+      appName: appName || undefined,
+      branch: branch || undefined,
+    });
+    return data;
+  },
+};
 
 export default api;
