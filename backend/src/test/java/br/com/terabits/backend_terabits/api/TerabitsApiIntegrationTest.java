@@ -2,6 +2,8 @@ package br.com.terabits.backend_terabits.api;
 
 import br.com.terabits.backend_terabits.domain.entity.EnvVariable;
 import br.com.terabits.backend_terabits.domain.repository.EnvVariableRepository;
+import br.com.terabits.backend_terabits.infrastructure.vps.VpsSshService;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
@@ -25,10 +27,13 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest
+@SpringBootTest(properties = "terabits.public-url-file=target/sem-tunel")
 @AutoConfigureMockMvc
 @Transactional
 class TerabitsApiIntegrationTest {
+
+    @MockitoBean
+    private VpsSshService vps;
 
     @Autowired
     private MockMvc mockMvc;
@@ -169,6 +174,52 @@ class TerabitsApiIntegrationTest {
                 .header("Authorization", "Bearer " + token))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$[0].status").value("ERROR"));
+    }
+
+    @Test
+    void projetoDeOutroUsuarioNaoPodeSerVistoNemAlterado() throws Exception {
+        String dono = registrar();
+        String outro = registrar();
+        String slug = "dono-" + UUID.randomUUID().toString().substring(0, 6);
+        String body = """
+            {"name":"Privado","slug":"%s","repoOwner":"alguem","repoName":"repo","internalPort":80}
+            """.formatted(slug);
+        MvcResult criado = mockMvc.perform(post("/api/applications").header("Authorization", dono)
+                .contentType(MediaType.APPLICATION_JSON).content(body))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.workflowFile").value("deployment.yml"))
+            .andReturn();
+        String url = "/api/applications/" + objectMapper.readTree(criado.getResponse().getContentAsString()).get("id").asText();
+
+        mockMvc.perform(get("/api/applications").header("Authorization", outro))
+            .andExpect(jsonPath("$").isEmpty());
+        for (var request : List.of(get(url), get(url + "/env"), get(url + "/deployments"), get(url + "/logs"),
+                post(url + "/deployments"), delete(url),
+                put(url + "/env").contentType(MediaType.APPLICATION_JSON).content("{\"key\":\"A\",\"value\":\"b\"}"),
+                put(url).contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"name\":\"x\",\"branch\":\"main\",\"workflowFile\":\"a.yml\",\"internalPort\":80}"))) {
+            mockMvc.perform(request.header("Authorization", outro)).andExpect(status().isNotFound());
+        }
+
+        // Sem URL pública o deploy falha na hora, em vez de ficar em fila.
+        mockMvc.perform(post(url + "/deployments").header("Authorization", dono))
+            .andExpect(status().isAccepted())
+            .andExpect(jsonPath("$.status").value("ERROR"))
+            .andExpect(jsonPath("$.errorMessage").isNotEmpty());
+
+        // O dono exclui o projeto mesmo com histórico de deploys.
+        mockMvc.perform(delete(url).header("Authorization", dono)).andExpect(status().isNoContent());
+        mockMvc.perform(get(url).header("Authorization", dono)).andExpect(status().isNotFound());
+    }
+
+    private String registrar() throws Exception {
+        String body = """
+            {"name":"Teste","email":"%s@terabits.com","password":"SenhaForte123!"}
+            """.formatted(UUID.randomUUID());
+        MvcResult result = mockMvc.perform(post("/api/auth/register")
+                .contentType(MediaType.APPLICATION_JSON).content(body))
+            .andExpect(status().isCreated()).andReturn();
+        return "Bearer " + objectMapper.readTree(result.getResponse().getContentAsString()).get("token").asText();
     }
 
     private String signHmac(String payload, String secret) throws Exception {

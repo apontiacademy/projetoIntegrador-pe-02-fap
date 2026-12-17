@@ -32,7 +32,7 @@ public class Application {
     private String branch = "main";
 
     @Column(name = "workflow_file", nullable = false, length = 100)
-    private String workflowFile = "deploy.yml";
+    private String workflowFile = "deployment.yml";
 
     @Column(name = "internal_port", nullable = false)
     private Integer internalPort;
@@ -59,7 +59,7 @@ public class Application {
             this.branch = "main";
         }
         if (this.workflowFile == null) {
-            this.workflowFile = "deploy.yml";
+            this.workflowFile = "deployment.yml";
         }
     }
 

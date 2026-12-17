@@ -63,19 +63,66 @@ public class VpsSshService {
             executeCommand(session, "mkdir -p " + appDir);
             uploadEnvFile(session, envFilePath, envVars);
 
-            String deployCmd = String.join(" && ",
-                "docker pull " + imageTag,
-                "docker rm -f " + slug + " || true",
-                String.format(
+            // Guarda a versão atual parada: se a nova não responder, ela volta.
+            String previous = slug + ".old";
+            executeCommand(session, "docker pull " + imageTag);
+            executeCommand(session, String.format(
+                "docker rm -f %2$s >/dev/null 2>&1; if docker inspect %1$s >/dev/null 2>&1; then "
+                    + "docker rename %1$s %2$s && docker stop %2$s; fi", slug, previous));
+            try {
+                executeCommand(session, String.format(
                     "docker run -d --name %s --restart unless-stopped -p %d:%d --env-file %s %s",
-                    slug, externalPort, internalPort, envFilePath, imageTag
-                )
-            );
-
-            executeCommand(session, deployCmd);
+                    slug, externalPort, internalPort, envFilePath, imageTag));
+                checkHealth(session, slug, internalPort);
+            } catch (Exception e) {
+                executeCommand(session, String.format(
+                    "docker rm -f %1$s >/dev/null 2>&1; if docker inspect %2$s >/dev/null 2>&1; then "
+                        + "docker rename %2$s %1$s && docker start %1$s; fi", slug, previous));
+                throw e;
+            }
+            executeCommand(session, "docker rm -f " + previous + " >/dev/null 2>&1 || true");
             log.info("Deploy concluído na VPS para app '{}' (imagem: {}, porta {}->{})", slug, imageTag, externalPort, internalPort);
         } catch (Exception e) {
             throw new IllegalStateException("Falha na execução SSH/SFTP na VPS para '" + slug + "': " + e.getMessage(), e);
+        } finally {
+            if (session != null && session.isConnected()) {
+                session.disconnect();
+            }
+        }
+    }
+
+    // Qualquer resposta abaixo de 500 vale. Se não houver /health (404), testa a raiz.
+    private void checkHealth(Session session, String slug, int internalPort) throws Exception {
+        String curl = "docker run --rm --network container:" + slug
+            + " curlimages/curl:latest -s -o /dev/null -m 3 -w '%{http_code}' http://127.0.0.1:" + internalPort;
+        String last = "sem resposta";
+        for (int attempt = 0; attempt < 10; attempt++) {
+            Thread.sleep(2000);
+            try {
+                String code = executeCommand(session, curl + "/health").trim();
+                if (code.equals("404")) {
+                    code = executeCommand(session, curl + "/").trim();
+                }
+                if (Integer.parseInt(code) < 500) {
+                    return;
+                }
+                last = "HTTP " + code;
+            } catch (IllegalStateException e) {
+                last = "sem resposta na porta " + internalPort;
+            }
+        }
+        throw new IllegalStateException("A aplicação não passou na verificação de saúde (" + last + ").");
+    }
+
+    public void removeApplication(String rawSlug) {
+        String slug = sanitizer.sanitizeSlug(rawSlug);
+        Session session = null;
+        try {
+            session = openSession();
+            executeCommand(session, "docker rm -f " + slug + " " + slug + ".old >/dev/null 2>&1; rm -rf "
+                + appsBaseDir + "/" + slug);
+        } catch (Exception e) {
+            throw new IllegalStateException("Não foi possível remover '" + slug + "' da VPS: " + e.getMessage(), e);
         } finally {
             if (session != null && session.isConnected()) {
                 session.disconnect();

@@ -49,7 +49,8 @@ export default function ProjectsPage() {
   }, [])
 
   useEffect(() => {
-    load()
+    const first = setTimeout(load, 0)
+    return () => clearTimeout(first)
   }, [load])
 
   const anyInProgress = rows.some((r) => isInProgress(deriveStatus(r.deployments)))

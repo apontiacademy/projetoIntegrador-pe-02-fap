@@ -29,7 +29,8 @@ export default function ProjectLayout() {
   }, [id])
 
   useEffect(() => {
-    load()
+    const first = setTimeout(load, 0)
+    return () => clearTimeout(first)
   }, [load])
 
   const status = deriveStatus(deployments)

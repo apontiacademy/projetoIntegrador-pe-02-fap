@@ -28,7 +28,8 @@ export default function LogsTab() {
   }, [app.id, lines, notPublished])
 
   useEffect(() => {
-    load()
+    const first = setTimeout(load, 0)
+    return () => clearTimeout(first)
   }, [load])
 
   async function copy() {

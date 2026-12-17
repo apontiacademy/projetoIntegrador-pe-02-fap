@@ -26,7 +26,6 @@ Na raiz do repositório:
     cd backend
     DB_PORT=5434 ./mvnw spring-boot:run
 
-Nota: usando o github de Paulo: DB_PORT=5434 ./mvnw spring-boot:run
 
 A API ficará disponível em `http://localhost:8080`.
 
@@ -40,9 +39,11 @@ A API ficará disponível em `http://localhost:8080`.
 | `POST` | `/api/auth/login` | Pública | Autentica o usuário e devolve o token JWT |
 | `GET` | `/api/auth/me` | Bearer JWT | Retorna os dados do usuário autenticado |
 | `POST` | `/api/applications` | Bearer JWT | Cria uma aplicação e aloca uma porta externa (`4000–4020`) |
-| `GET` | `/api/applications` | Bearer JWT | Lista todas as aplicações registradas |
+| `GET` | `/api/applications` | Bearer JWT | Lista as aplicações do usuário |
 | `PUT` | `/api/applications/{id}/env` | Bearer JWT | Salva/atualiza uma variável de ambiente cifrada (AES-256-GCM) |
 | `GET` | `/api/applications/{id}/env` | Bearer JWT | Lista as chaves das variáveis configuradas (sem expor valores) |
+| `PUT`, `DELETE` | `/api/applications/{id}` | Bearer JWT | Edita ou exclui um projeto do próprio usuário |
+| `GET` | `/api/github/repositories` | Bearer JWT | Lista os repositórios em que o usuário pode fazer deploy |
 | `POST` | `/api/applications/{id}/deployments` | Bearer JWT | Dispara um novo deploy via GitHub Actions (`workflow_dispatch`) |
 | `GET` | `/api/applications/{id}/deployments` | Bearer JWT | Lista o histórico de deploys da aplicação |
 | `POST` | `/api/applications/{id}/deployments/{deployId}/rollback` | Bearer JWT | Reverte a aplicação para a imagem Docker de um deploy anterior |

@@ -23,7 +23,7 @@ class GitHubRepositoryServiceTest {
     private final CryptoService crypto = new CryptoService("ab".repeat(32));
     private final RestClient.Builder builder = RestClient.builder();
     private final MockRestServiceServer github = MockRestServiceServer.bindTo(builder).build();
-    private final GitHubRepositoryService service = new GitHubRepositoryService(users, crypto, builder);
+    private final GitHubRepositoryService service = new GitHubRepositoryService(new GitHubTokenService(users, crypto), builder);
     private final UUID userId = UUID.randomUUID();
 
     @Test

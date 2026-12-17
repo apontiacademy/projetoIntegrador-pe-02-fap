@@ -24,15 +24,15 @@ spring:
     locations: classpath:db/migration
 
 terabits:
+  public-url: ${PUBLIC_URL:}
   security:
-    jwt-secret: ${JWT_SECRET:404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970}
+    jwt-secret: ${JWT_SECRET}
     jwt-expiration-ms: 86400000
-    aes-master-key: ${AES_MASTER_KEY:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef}
+    aes-master-key: ${AES_MASTER_KEY}
   github:
-    token: ${GITHUB_TOKEN:}
-    webhook-secret: ${GITHUB_WEBHOOK_SECRET:terabits-webhook-secret}
+    webhook-secret: ${GITHUB_WEBHOOK_SECRET}
     client-id: ${GITHUB_CLIENT_ID:Ov23liFzbisvzjSgsndf}
-    client-secret: ${GITHUB_CLIENT_SECRET:81d4155e02c7af2e7d3c74106690f5a03452c4ff}
+    client-secret: ${GITHUB_CLIENT_SECRET:}
   vps:
     host: ${VPS_HOST:localhost}
     port: ${VPS_SSH_PORT:2222}

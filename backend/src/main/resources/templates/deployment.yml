@@ -1,0 +1,57 @@
+name: Terabits CI/CD Pipeline
+
+on:
+  workflow_dispatch:
+    inputs:
+      deployment_id:
+        description: 'ID do Deploy'
+        required: true
+        type: string
+      app_slug:
+        description: 'Slug da Aplicação'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build-and-publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@v4
+
+      - name: Análise de segredos (Gitleaks)
+        run: docker run --rm -v "$PWD:/repo:ro" ghcr.io/gitleaks/gitleaks:latest dir /repo --redact --verbose
+
+      # Usa o Dockerfile da raiz; se não houver, o de frontend/
+      - name: Definir imagem e contexto do build
+        run: |
+          if [ -f Dockerfile ]; then
+            context=.
+          elif [ -f frontend/Dockerfile ]; then
+            context=frontend
+          else
+            echo "::error::Nenhum Dockerfile na raiz nem em frontend/"
+            exit 1
+          fi
+          # Mesmo formato que o backend monta: ghcr.io/dono/repo:sha7
+          echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}:${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+          echo "CONTEXT=$context" >> "$GITHUB_ENV"
+
+      - name: Build da imagem
+        run: docker build -t "$IMAGE" "$CONTEXT"
+
+      - name: Scan de vulnerabilidades (Trivy)
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:latest \
+            image --severity CRITICAL --ignore-unfixed --exit-code 1 "$IMAGE"
+
+      - name: Publicar no GHCR
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE"

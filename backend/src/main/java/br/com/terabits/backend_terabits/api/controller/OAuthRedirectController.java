@@ -31,7 +31,7 @@ public class OAuthRedirectController {
             .fromUriString("https://github.com/login/oauth/authorize")
             .queryParam("client_id", githubClientId)
             .queryParam("redirect_uri", "http://localhost:8080/login/oauth2/code/github")
-            .queryParam("scope", "read:user,user:email,repo")
+            .queryParam("scope", "read:user,user:email,repo,workflow")
             .build()
             .toUriString();
 

@@ -15,7 +15,7 @@ class GitHubActionsServiceTest {
 
     @Test
     void deveValidarAssinaturaHmacCorreta() throws Exception {
-        GitHubActionsService service = new GitHubActionsService("", SECRET);
+        GitHubActionsService service = new GitHubActionsService(SECRET);
         String payload = "{\"action\":\"completed\",\"workflow_run\":{\"id\":12345}}";
 
         String assinaturaValida = gerarAssinatura(payload, SECRET);
@@ -25,7 +25,7 @@ class GitHubActionsServiceTest {
 
     @Test
     void deveRejeitarAssinaturaInvalidaOuPayloadAdulterado() throws Exception {
-        GitHubActionsService service = new GitHubActionsService("", SECRET);
+        GitHubActionsService service = new GitHubActionsService(SECRET);
         String payloadOriginal = "{\"action\":\"completed\",\"workflow_run\":{\"id\":12345}}";
         String assinatura = gerarAssinatura(payloadOriginal, SECRET);
 

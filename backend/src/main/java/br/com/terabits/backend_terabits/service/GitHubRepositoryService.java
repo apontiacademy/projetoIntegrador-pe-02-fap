@@ -1,7 +1,5 @@
 package br.com.terabits.backend_terabits.service;
 
-import br.com.terabits.backend_terabits.domain.repository.UserRepository;
-import br.com.terabits.backend_terabits.security.CryptoService;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -20,14 +18,11 @@ public class GitHubRepositoryService {
     private static final int PAGE_SIZE = 100;
     private static final int MAX_PAGES = 10;
 
-    private final UserRepository userRepository;
-    private final CryptoService cryptoService;
+    private final GitHubTokenService tokenService;
     private final RestClient restClient;
 
-    public GitHubRepositoryService(UserRepository userRepository, CryptoService cryptoService,
-                                   RestClient.Builder builder) {
-        this.userRepository = userRepository;
-        this.cryptoService = cryptoService;
+    public GitHubRepositoryService(GitHubTokenService tokenService, RestClient.Builder builder) {
+        this.tokenService = tokenService;
         this.restClient = builder.baseUrl("https://api.github.com").build();
     }
 
@@ -35,12 +30,7 @@ public class GitHubRepositoryService {
 
     /** Repositórios em que o usuário pode disparar um deploy (permissão de escrita, não arquivados). */
     public List<RepositoryResponse> listBuildable(UUID userId) {
-        String stored = userRepository.findById(userId)
-            .map(user -> user.getGithubAccessToken())
-            .orElseThrow(this::reconnect);
-
-        String[] parts = stored.split(":");
-        String token = cryptoService.decrypt(parts[2], parts[0], parts[1]);
+        String token = tokenService.tokenOf(userId);
 
         List<RepositoryResponse> repositories = new ArrayList<>();
         try {
@@ -68,13 +58,8 @@ public class GitHubRepositoryService {
                 }
             }
         } catch (HttpClientErrorException.Unauthorized e) {
-            throw reconnect();
+            throw GitHubTokenService.reconnect();
         }
         return repositories;
-    }
-
-    // 409 e não 401: o front trata 401 como sessão expirada e desloga o usuário.
-    private ResponseStatusException reconnect() {
-        return new ResponseStatusException(HttpStatus.CONFLICT, "Entre com o GitHub para listar os repositórios.");
     }
 }

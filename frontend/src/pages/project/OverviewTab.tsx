@@ -11,7 +11,7 @@ import { useProject } from './useProject'
 
 const STEPS = [
   'Pipeline disparada',
-  'Build e testes no GitHub',
+  'Build e scan no GitHub',
   'Imagem publicada no GHCR',
   'Publicação via SSH na VPS local',
   'Aplicação Online',

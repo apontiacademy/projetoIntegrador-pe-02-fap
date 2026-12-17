@@ -34,8 +34,8 @@ public class DeploymentController {
     }
 
     @GetMapping("/deployments")
-    public ResponseEntity<?> listDeployments(@PathVariable UUID appId) {
-        return ResponseEntity.ok(deploymentService.listByApplication(appId));
+    public ResponseEntity<?> listDeployments(@PathVariable UUID appId, Authentication auth) {
+        return ResponseEntity.ok(deploymentService.listByApplication(appId, (UUID) auth.getPrincipal()));
     }
 
     @PostMapping("/deployments/{deploymentId}/rollback")
@@ -51,9 +51,10 @@ public class DeploymentController {
     @GetMapping("/logs")
     public ResponseEntity<?> getLogs(
         @PathVariable UUID appId,
-        @RequestParam(defaultValue = "100") int lines
+        @RequestParam(defaultValue = "100") int lines,
+        Authentication auth
     ) {
-        String logs = deploymentService.fetchLogs(appId, lines);
+        String logs = deploymentService.fetchLogs(appId, (UUID) auth.getPrincipal(), lines);
         return ResponseEntity.ok(Map.of("logs", logs));
     }
 }

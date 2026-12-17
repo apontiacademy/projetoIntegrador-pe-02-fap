@@ -12,6 +12,23 @@ public class InputSanitizer {
     private static final Pattern IMAGE_TAG_PATTERN = Pattern.compile("^[a-zA-Z0-9._:/-]{1,255}$");
     private static final Pattern ENV_KEY_PATTERN = Pattern.compile("^[a-zA-Z_][a-zA-Z0-9_]{0,254}$");
 
+    private static final Pattern WORKFLOW_PATTERN = Pattern.compile("^[a-zA-Z0-9_-][a-zA-Z0-9._-]{0,95}\\.ya?ml$");
+    private static final Pattern GITHUB_NAME_PATTERN = Pattern.compile("^[a-zA-Z0-9_.-]{1,100}$");
+
+    public String sanitizeWorkflowFile(String file) {
+        if (file == null || !WORKFLOW_PATTERN.matcher(file).matches()) {
+            throw new IllegalArgumentException("Arquivo de workflow inválido: informe algo como deployment.yml.");
+        }
+        return file;
+    }
+
+    public String sanitizeRepoPart(String part) {
+        if (part == null || part.equals(".") || part.equals("..") || !GITHUB_NAME_PATTERN.matcher(part).matches()) {
+            throw new IllegalArgumentException("Repositório inválido.");
+        }
+        return part;
+    }
+
     public String sanitizeSlug(String slug) {
         if (slug == null || !SLUG_PATTERN.matcher(slug).matches()) {
             throw new IllegalArgumentException("Slug inválido: deve conter apenas letras minúsculas, números e hífens (sem iniciar ou terminar com hífen).");

@@ -35,6 +35,14 @@ export const api = {
   createApplication: (input: CreateApplicationInput) =>
     request<Application>('/applications', { method: 'POST', body: input }),
 
+  updateApplication: (
+    id: string,
+    input: { name: string; branch: string; workflowFile: string; internalPort: number },
+  ) => request<Application>(`/applications/${id}`, { method: 'PUT', body: input }),
+
+  deleteApplication: (id: string) =>
+    request<void>(`/applications/${id}`, { method: 'DELETE' }),
+
   // Variáveis de ambiente (a API nunca devolve os valores)
   listEnv: (id: string) => request<EnvKey[]>(`/applications/${id}/env`),
 

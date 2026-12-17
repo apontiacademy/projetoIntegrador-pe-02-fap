@@ -27,7 +27,8 @@ export default function VariablesTab() {
   }, [app.id])
 
   useEffect(() => {
-    load()
+    const first = setTimeout(load, 0)
+    return () => clearTimeout(first)
   }, [load])
 
   async function save() {

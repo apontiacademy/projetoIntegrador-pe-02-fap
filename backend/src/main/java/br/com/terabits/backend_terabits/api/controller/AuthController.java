@@ -33,6 +33,7 @@ public class AuthController {
     }
 
     @PostMapping("/register")
+    @org.springframework.web.bind.annotation.ResponseStatus(HttpStatus.CREATED)
     public AuthService.AuthResult register(@RequestBody RegisterRequest request) {
         return authService.register(request.name(), request.email(), request.password());
     }

@@ -32,3 +32,7 @@ target/
 *.iml
 .DS_Store
 Thumbs.db
+
+# Segredos gerados localmente e URL do túnel
+.secrets.properties
+infra/.public-url

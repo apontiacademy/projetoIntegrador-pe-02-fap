@@ -73,6 +73,10 @@ public class ApplicationService {
         Integer internalPort
     ) {
         String slug = sanitizer.sanitizeSlug(rawSlug.trim().toLowerCase());
+        // Os apps rodam no mesmo Docker da plataforma: o prefixo dela é reservado.
+        if (slug.startsWith("terabits-")) {
+            throw new IllegalArgumentException("O prefixo terabits- é reservado.");
+        }
         if (applicationRepository.existsBySlug(slug)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Já existe uma aplicação com este slug.");
         }
@@ -86,10 +90,10 @@ public class ApplicationService {
         app.setOwner(owner);
         app.setName(name.trim());
         app.setSlug(slug);
-        app.setRepoOwner(repoOwner.trim());
-        app.setRepoName(repoName.trim());
+        app.setRepoOwner(sanitizer.sanitizeRepoPart(repoOwner.trim()));
+        app.setRepoName(sanitizer.sanitizeRepoPart(repoName.trim()));
         app.setBranch((branch == null || branch.isBlank()) ? "main" : sanitizer.sanitizeGitRef(branch.trim()));
-        app.setWorkflowFile((workflowFile == null || workflowFile.isBlank()) ? "deploy.yml" : workflowFile.trim());
+        app.setWorkflowFile((workflowFile == null || workflowFile.isBlank()) ? "deployment.yml" : sanitizer.sanitizeWorkflowFile(workflowFile.trim()));
         app.setInternalPort(internalPort);
         app.setExternalPort(allocatedPort);
 
@@ -97,20 +101,31 @@ public class ApplicationService {
     }
 
     @Transactional(readOnly = true)
-    public List<AppResponse> listAll() {
-        return applicationRepository.findAll().stream()
+    public List<AppResponse> listOwned(UUID userId) {
+        return applicationRepository.findByOwnerIdOrderByCreatedAtDesc(userId).stream()
             .map(this::toResponse)
             .toList();
     }
 
     @Transactional(readOnly = true)
-    public AppResponse getById(UUID appId) {
-        return toResponse(findEntityOrThrow(appId));
+    public AppResponse getById(UUID appId, UUID userId) {
+        return toResponse(findOwnedOrThrow(appId, userId));
     }
 
     @Transactional
-    public EnvKeyResponse upsertEnvVariable(UUID appId, String rawKey, String plainValue) {
-        Application app = findEntityOrThrow(appId);
+    public AppResponse update(UUID appId, UUID userId, String name, String branch,
+                              String workflowFile, Integer internalPort) {
+        Application app = findOwnedOrThrow(appId, userId);
+        app.setName(name.trim());
+        app.setBranch(sanitizer.sanitizeGitRef(branch.trim()));
+        app.setWorkflowFile(sanitizer.sanitizeWorkflowFile(workflowFile.trim()));
+        app.setInternalPort(internalPort);
+        return toResponse(applicationRepository.save(app));
+    }
+
+    @Transactional
+    public EnvKeyResponse upsertEnvVariable(UUID appId, UUID userId, String rawKey, String plainValue) {
+        Application app = findOwnedOrThrow(appId, userId);
         String key = sanitizer.sanitizeEnvKey(rawKey.trim());
 
         CryptoService.EncryptedPayload encrypted = cryptoService.encrypt(plainValue);
@@ -129,16 +144,16 @@ public class ApplicationService {
     }
 
     @Transactional(readOnly = true)
-    public List<EnvKeyResponse> listEnvKeys(UUID appId) {
-        findEntityOrThrow(appId);
+    public List<EnvKeyResponse> listEnvKeys(UUID appId, UUID userId) {
+        findOwnedOrThrow(appId, userId);
         return envVariableRepository.findByApplicationIdOrderByKeyAsc(appId).stream()
             .map(e -> new EnvKeyResponse(e.getId(), e.getKey(), e.getUpdatedAt()))
             .toList();
     }
 
     @Transactional
-    public void deleteEnvVariable(UUID appId, String rawKey) {
-        findEntityOrThrow(appId);
+    public void deleteEnvVariable(UUID appId, UUID userId, String rawKey) {
+        findOwnedOrThrow(appId, userId);
         String key = sanitizer.sanitizeEnvKey(rawKey.trim());
         envVariableRepository.deleteByApplicationIdAndKey(appId, key);
     }
@@ -153,8 +168,10 @@ public class ApplicationService {
         return map;
     }
 
-    public Application findEntityOrThrow(UUID appId) {
+    // 404 também para projeto de outra pessoa, para não revelar que ele existe.
+    public Application findOwnedOrThrow(UUID appId, UUID userId) {
         return applicationRepository.findById(appId)
+            .filter(app -> app.getOwner().getId().equals(userId))
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Aplicação não encontrada."));
     }
 

@@ -6,6 +6,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 
 import javax.crypto.Mac;
@@ -21,14 +22,11 @@ public class GitHubActionsService {
     private static final Logger log = LoggerFactory.getLogger(GitHubActionsService.class);
 
     private final RestClient restClient;
-    private final String githubToken;
     private final String webhookSecret;
 
     public GitHubActionsService(
-        @Value("${terabits.github.token:}") String githubToken,
         @Value("${terabits.github.webhook-secret}") String webhookSecret
     ) {
-        this.githubToken = githubToken;
         this.webhookSecret = webhookSecret;
         this.restClient = RestClient.builder()
             .baseUrl("https://api.github.com")
@@ -38,30 +36,41 @@ public class GitHubActionsService {
     }
 
     public void triggerWorkflowDispatch(
+        String token,
         String repoOwner,
         String repoName,
         String workflowFile,
         String gitRef,
         Map<String, String> inputs
     ) {
-        if (githubToken == null || githubToken.isBlank()) {
-            log.warn("GITHUB_TOKEN não configurado; disparo real do workflow {}/{} ({}) ignorado em modo local.",
-                repoOwner, repoName, workflowFile);
-            return;
-        }
-
         Map<String, Object> body = Map.of(
             "ref", gitRef,
             "inputs", inputs
         );
 
-        restClient.post()
-            .uri("/repos/{owner}/{repo}/actions/workflows/{workflow}/dispatches", repoOwner, repoName, workflowFile)
-            .header(HttpHeaders.AUTHORIZATION, "Bearer " + githubToken)
-            .contentType(MediaType.APPLICATION_JSON)
-            .body(body)
-            .retrieve()
-            .toBodilessEntity();
+        // Um workflow recém-criado leva alguns segundos para o GitHub reconhecer.
+        for (int attempt = 1; ; attempt++) {
+            try {
+                restClient.post()
+                    .uri("/repos/{owner}/{repo}/actions/workflows/{workflow}/dispatches", repoOwner, repoName, workflowFile)
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(body)
+                    .retrieve()
+                    .toBodilessEntity();
+                break;
+            } catch (HttpClientErrorException.NotFound e) {
+                if (attempt == 6) {
+                    throw e;
+                }
+                try {
+                    Thread.sleep(3000);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw e;
+                }
+            }
+        }
 
         log.info("Workflow '{}' disparado em {}/{} na ref '{}'", workflowFile, repoOwner, repoName, gitRef);
     }

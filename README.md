@@ -110,17 +110,19 @@ Não há usuário pronto no banco: na tela de login, use **Criar conta**.
 
 ## Variáveis de ambiente
 
-Há valores padrão para o ambiente local. **Fora dele, defina todos os segredos.** O backend não lê um arquivo `.env` sozinho: exporte as variáveis no terminal ou configure na sua IDE.
+Na primeira execução, o backend gera `JWT_SECRET`, `AES_MASTER_KEY` e `GITHUB_WEBHOOK_SECRET` em `backend/.secrets.properties`, que fica fora do Git. Variáveis de ambiente têm prioridade sobre o arquivo.
+
+Para o login com GitHub, peça o *client secret* a quem administra o app OAuth e acrescente nesse arquivo (crie-o se não existir): `GITHUB_CLIENT_SECRET=...`. Nunca faça commit dele.
 
 | Variável | Padrão | Para quê |
 | :--- | :--- | :--- |
 | `DB_HOST`, `DB_PORT`, `DB_NAME` | `localhost`, `5432`, `terabits_platform` | Endereço do banco (use `DB_PORT=5434` com o Docker) |
 | `DB_USER`, `DB_PASSWORD` | usuário e senha do `docker-compose.yml` | Credenciais do banco |
-| `JWT_SECRET` | valor de desenvolvimento | Assinatura dos tokens de login |
-| `AES_MASTER_KEY` | valor de desenvolvimento | Chave de 64 caracteres hexadecimais que cifra as variáveis das aplicações |
-| `GITHUB_TOKEN` | vazio | Disparo dos workflows; sem ele, nada é disparado |
-| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | app OAuth de desenvolvimento | Login com GitHub |
-| `GITHUB_WEBHOOK_SECRET` | valor de desenvolvimento | Validação da assinatura do webhook |
+| `JWT_SECRET` | gerado | Assinatura dos tokens de login |
+| `AES_MASTER_KEY` | gerado | Chave de 64 caracteres hexadecimais que cifra variáveis e tokens |
+| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | ID do app de desenvolvimento; sem segredo | Login com GitHub |
+| `GITHUB_WEBHOOK_SECRET` | gerado | Validação da assinatura do webhook |
+| `PUBLIC_URL` | URL gravada pelo túnel | Endereço público usado no webhook |
 | `VPS_HOST`, `VPS_SSH_PORT`, `VPS_USER` | `localhost`, `2222`, `deploy-terabits` | Acesso SSH à VPS |
 | `VPS_KEY_PATH` | `./infra/keys/id_ed25519` | Chave privada SSH |
 | `VITE_API_URL` | `http://localhost:8080/api` | Endereço da API usado pelo frontend (`frontend/.env`) |
@@ -135,28 +137,29 @@ Há valores padrão para o ambiente local. **Fora dele, defina todos os segredos
 - Cadastro e listagem de projetos, escolhendo o repositório em uma lista (só os que você tem permissão de escrita)
 - Porta externa alocada automaticamente entre 4000 e 4020
 - Variáveis de ambiente cifradas com AES-256-GCM (a API não devolve os valores)
+- Cada usuário vê e controla apenas os próprios projetos
+- Edição e exclusão de projetos, e verificação de saúde após o deploy
+- Criação automática do workflow e do webhook no repositório
 - Workflow com análise de segredos, build da imagem, varredura de vulnerabilidades e publicação no GHCR
 - Deploy, histórico, rollback para uma imagem anterior e logs do contêiner
 
 **Pendente**
 
-- O disparo do workflow usa o `GITHUB_TOKEN` do backend, e não o login de quem está usando o painel
-- O workflow e o webhook precisam ser adicionados manualmente ao repositório de cada aplicação
-- Permissão por dono do projeto: hoje qualquer usuário logado acessa todos os projetos
-- Editar e excluir projetos
-- Verificação de saúde (`/health`) depois do deploy
+- Hospedagem com URL fixa (hoje o webhook depende de um túnel temporário)
+- Remover o webhook do repositório quando o projeto é excluído
 
 ---
 
 ## Como fazer um deploy
 
-1. No repositório da aplicação, adicione um `Dockerfile` (na raiz ou em `frontend/`) e copie o [workflow](.github/workflows/deployment.yml) para `.github/workflows/deployment.yml`, na branch padrão.
-2. Exporte `GITHUB_TOKEN` (com os escopos `repo` e `workflow`) e um `GITHUB_WEBHOOK_SECRET` próprio antes de subir o backend.
-3. Exponha `/api/webhooks/github` em uma URL pública, por exemplo com um túnel. Publique apenas esse caminho, não a API inteira.
-4. No repositório da aplicação, crie um webhook para o evento `workflow_run`, em formato JSON, com essa URL e o mesmo segredo.
-5. No painel, cadastre o projeto com o arquivo de workflow `deployment.yml` e a porta em que a aplicação escuta.
+Instale o [cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/) e o Python 3.
 
-A VPS baixa a imagem sem autenticação, então o pacote no GHCR precisa ser público. Sem o token e o webhook, o deploy fica em **Em fila**.
+1. Com o backend rodando, abra o túnel em outro terminal, na raiz do projeto: `python infra/scripts/tunnel.py` (no Linux, `python3`). Ele expõe somente o webhook; espere a mensagem "Túnel pronto" (cerca de 2 minutos).
+2. No painel, entre com o GitHub.
+3. Cadastre o projeto, escolhendo o repositório e a porta em que a aplicação escuta. O repositório precisa de um `Dockerfile` na raiz ou em `frontend/`.
+4. Clique em **Fazer Deploy**. O Terabits cria o workflow (se não existir) e o webhook no repositório, usando o seu login.
+
+A VPS baixa a imagem sem autenticação, então o pacote no GHCR precisa ser público. Depois de subir o contêiner, a plataforma consulta `/health` (ou `/`); se não houver resposta, a versão anterior volta.
 
 ---
 

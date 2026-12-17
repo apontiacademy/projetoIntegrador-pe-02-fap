@@ -16,7 +16,7 @@ export default function NewProjectPage() {
   const [name, setName] = useState('')
   const [repository, setRepository] = useState('')
   const [branch, setBranch] = useState('main')
-  const [workflowFile, setWorkflowFile] = useState('deploy.yml')
+  const [workflowFile, setWorkflowFile] = useState('deployment.yml')
   const [internalPort, setInternalPort] = useState('')
   const [envVars, setEnvVars] = useState<EnvPair[]>([{ key: '', value: '' }])
   const [saving, setSaving] = useState(false)
@@ -182,6 +182,9 @@ export default function NewProjectPage() {
               value={workflowFile}
               onChange={(e) => setWorkflowFile(e.target.value)}
             />
+            <p className="mt-1 text-xs text-slate-500">
+              No primeiro deploy, o Terabits cria o arquivo no repositório se ele não existir.
+            </p>
           </div>
           <div>
             <label className={labelClass}>Porta Interna do Container *</label>

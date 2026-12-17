@@ -8,11 +8,14 @@ import br.com.terabits.backend_terabits.domain.repository.ApplicationRepository;
 import br.com.terabits.backend_terabits.domain.repository.DeploymentRepository;
 import br.com.terabits.backend_terabits.domain.repository.UserRepository;
 import br.com.terabits.backend_terabits.infrastructure.github.GitHubActionsService;
+import br.com.terabits.backend_terabits.infrastructure.github.GitHubSetupService;
+import br.com.terabits.backend_terabits.infrastructure.github.PublicUrlProvider;
 import br.com.terabits.backend_terabits.infrastructure.vps.VpsSshService;
 import br.com.terabits.backend_terabits.security.InputSanitizer;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.OffsetDateTime;
@@ -30,6 +33,9 @@ public class DeploymentService {
     private final GitHubActionsService gitHubActionsService;
     private final VpsSshService vpsSshService;
     private final InputSanitizer sanitizer;
+    private final GitHubSetupService setupService;
+    private final GitHubTokenService tokenService;
+    private final PublicUrlProvider publicUrl;
 
     public DeploymentService(
         DeploymentRepository deploymentRepository,
@@ -38,8 +44,14 @@ public class DeploymentService {
         ApplicationService applicationService,
         GitHubActionsService gitHubActionsService,
         VpsSshService vpsSshService,
-        InputSanitizer sanitizer
+        InputSanitizer sanitizer,
+        GitHubSetupService setupService,
+        GitHubTokenService tokenService,
+        PublicUrlProvider publicUrl
     ) {
+        this.setupService = setupService;
+        this.tokenService = tokenService;
+        this.publicUrl = publicUrl;
         this.deploymentRepository = deploymentRepository;
         this.applicationRepository = applicationRepository;
         this.userRepository = userRepository;
@@ -65,15 +77,9 @@ public class DeploymentService {
 
     @Transactional
     public DeploymentResponse triggerDeploy(UUID appId, UUID userId, String customRef) {
-        Application app = applicationService.findEntityOrThrow(appId);
-
-        boolean hasActiveDeploy = deploymentRepository.existsByApplicationIdAndStatusIn(
-            app.getId(),
-            List.of(DeployStatus.QUEUED, DeployStatus.BUILDING, DeployStatus.PUBLISHING)
-        );
-        if (hasActiveDeploy) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Já existe um deploy em andamento para esta aplicação.");
-        }
+        Application app = applicationService.findOwnedOrThrow(appId, userId);
+        failStaleDeploys(app);
+        requireNoActiveDeploy(app);
 
         User user = userRepository.findById(userId)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Utilizador não encontrado."));
@@ -91,23 +97,81 @@ public class DeploymentService {
 
         Deployment saved = deploymentRepository.saveAndFlush(deployment);
 
-        gitHubActionsService.triggerWorkflowDispatch(
-            app.getRepoOwner(),
-            app.getRepoName(),
-            app.getWorkflowFile(),
-            gitRef,
-            Map.of(
-                "app_slug", app.getSlug(),
-                "deployment_id", saved.getId().toString()
-            )
-        );
+        try {
+            dispatch(app, userId, gitRef, saved);
+        } catch (RuntimeException e) {
+            // O disparo falhou: registra o motivo em vez de deixar o deploy em fila para sempre.
+            saved.setStatus(DeployStatus.ERROR);
+            saved.setErrorMessage(dispatchError(e));
+            saved.setFinishedAt(OffsetDateTime.now());
+            saved = deploymentRepository.save(saved);
+        }
 
         return toResponse(saved);
     }
 
+    private void dispatch(Application app, UUID userId, String gitRef, Deployment deployment) {
+        String url = publicUrl.get().orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT,
+            "O GitHub não alcança este servidor. Inicie o túnel (python infra/scripts/tunnel.py) ou defina PUBLIC_URL."));
+        String token = tokenService.tokenOf(userId);
+        String owner = app.getRepoOwner();
+        String repo = app.getRepoName();
+
+        setupService.ensureWorkflow(token, owner, repo, app.getWorkflowFile(), null);
+        setupService.ensureWorkflow(token, owner, repo, app.getWorkflowFile(), gitRef);
+        setupService.ensureWebhook(token, owner, repo, url);
+        gitHubActionsService.triggerWorkflowDispatch(token, owner, repo, app.getWorkflowFile(), gitRef,
+            Map.of("app_slug", app.getSlug(), "deployment_id", deployment.getId().toString()));
+    }
+
+    private String dispatchError(RuntimeException e) {
+        if (e instanceof ResponseStatusException status) {
+            return status.getReason();
+        }
+        if (e instanceof RestClientResponseException github) {
+            return "O GitHub recusou o disparo (HTTP " + github.getStatusCode().value() + "): "
+                + github.getResponseBodyAsString();
+        }
+        return "Falha ao disparar o workflow: " + e.getMessage();
+    }
+
+    private static final List<DeployStatus> ACTIVE =
+        List.of(DeployStatus.QUEUED, DeployStatus.BUILDING, DeployStatus.PUBLISHING);
+
+    private void requireNoActiveDeploy(Application app) {
+        if (deploymentRepository.existsByApplicationIdAndStatusIn(app.getId(), ACTIVE)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Já existe um deploy em andamento para esta aplicação.");
+        }
+    }
+
+    // Sem resposta do GitHub em 30 minutos, o deploy é considerado perdido.
+    private void failStaleDeploys(Application app) {
+        OffsetDateTime limit = OffsetDateTime.now().minusMinutes(30);
+        deploymentRepository.findByApplicationIdOrderByStartedAtDesc(app.getId()).stream()
+            .filter(d -> ACTIVE.contains(d.getStatus()) && d.getStartedAt().isBefore(limit))
+            .forEach(d -> {
+                d.setStatus(DeployStatus.ERROR);
+                d.setErrorMessage("Sem retorno do GitHub em 30 minutos.");
+                d.setFinishedAt(OffsetDateTime.now());
+                deploymentRepository.saveAndFlush(d);
+            });
+    }
+
+    @Transactional
+    public void deleteApplication(UUID appId, UUID userId) {
+        Application app = applicationService.findOwnedOrThrow(appId, userId);
+        failStaleDeploys(app);
+        requireNoActiveDeploy(app);
+        vpsSshService.removeApplication(app.getSlug());
+        deploymentRepository.deleteAll(deploymentRepository.findByApplicationIdOrderByStartedAtDesc(app.getId()));
+        deploymentRepository.flush();
+        applicationRepository.delete(app);
+    }
+
     @Transactional
     public DeploymentResponse rollback(UUID appId, UUID targetDeploymentId, UUID userId) {
-        Application app = applicationService.findEntityOrThrow(appId);
+        Application app = applicationService.findOwnedOrThrow(appId, userId);
+        requireNoActiveDeploy(app);
         Deployment target = deploymentRepository.findById(targetDeploymentId)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Deploy alvo não encontrado."));
 
@@ -150,22 +214,23 @@ public class DeploymentService {
         Deployment deployment = deploymentRepository.findByGithubRunId(runId).orElse(null);
 
         if (deployment == null) {
-            Application app = applicationRepository.findAll().stream()
+            List<Application> apps = applicationRepository.findAll().stream()
                 .filter(a -> a.getRepoOwner().equalsIgnoreCase(repoOwner) && a.getRepoName().equalsIgnoreCase(repoName))
-                .findFirst()
-                .orElse(null);
+                .toList();
 
-            if (app == null) {
+            if (apps.isEmpty()) {
                 return;
             }
 
-            deployment = deploymentRepository.findByApplicationIdOrderByStartedAtDesc(app.getId()).stream()
+            // Mais de um projeto pode usar o mesmo repositório: vale o que está esperando na fila.
+            deployment = apps.stream()
+                .flatMap(a -> deploymentRepository.findByApplicationIdOrderByStartedAtDesc(a.getId()).stream())
                 .filter(d -> d.getGithubRunId() == null && d.getStatus() == DeployStatus.QUEUED)
                 .findFirst()
                 .orElseGet(() -> {
                     Deployment created = new Deployment();
-                    created.setApplication(app);
-                    created.setGitRef(headBranch != null ? headBranch : app.getBranch());
+                    created.setApplication(apps.get(0));
+                    created.setGitRef(headBranch != null ? headBranch : apps.get(0).getBranch());
                     return created;
                 });
 
@@ -206,16 +271,16 @@ public class DeploymentService {
     }
 
     @Transactional(readOnly = true)
-    public List<DeploymentResponse> listByApplication(UUID appId) {
-        applicationService.findEntityOrThrow(appId);
+    public List<DeploymentResponse> listByApplication(UUID appId, UUID userId) {
+        applicationService.findOwnedOrThrow(appId, userId);
         return deploymentRepository.findByApplicationIdOrderByStartedAtDesc(appId).stream()
             .map(this::toResponse)
             .toList();
     }
 
     @Transactional(readOnly = true)
-    public String fetchLogs(UUID appId, int lines) {
-        Application app = applicationService.findEntityOrThrow(appId);
+    public String fetchLogs(UUID appId, UUID userId, int lines) {
+        Application app = applicationService.findOwnedOrThrow(appId, userId);
         return vpsSshService.getContainerLogs(app.getSlug(), lines);
     }
 
