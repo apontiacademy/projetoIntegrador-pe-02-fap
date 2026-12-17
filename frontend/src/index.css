@@ -1,111 +1,72 @@
+@import url("https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap");
+@import "tailwindcss";
+
+/* Tema escuro Terabits Deploy. */
+@theme {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+
+  /* bordas de alertas e etapas */
+  --color-red-200: rgba(248, 113, 113, 0.35);
+  --color-red-300: rgba(248, 113, 113, 0.5);
+  --color-green-200: rgba(52, 211, 153, 0.35);
+  --color-green-300: rgba(52, 211, 153, 0.5);
+  --color-amber-200: rgba(251, 191, 36, 0.35);
+  --color-amber-300: rgba(251, 191, 36, 0.5);
+
+  
+  /* superfícies */
+  --color-white: #151a24;
+  --color-slate-50: rgba(255, 255, 255, 0.03);
+  --color-slate-100: rgba(255, 255, 255, 0.07);
+  --color-slate-200: rgba(255, 255, 255, 0.09);
+  --color-slate-300: rgba(255, 255, 255, 0.18);
+
+  /* textos (escala invertida: 900 vira o texto mais claro) */
+  --color-slate-400: #7d879a;
+  --color-slate-500: #8b95a8;
+  --color-slate-600: #9aa5b8;
+  --color-slate-700: #c3cad8;
+  --color-slate-800: #dfe4ee;
+  --color-slate-900: #e9edf5;
+  --color-slate-950: #f4f6fa;
+
+  /* destaque: azul vira laranja */
+  --color-blue-50: rgba(255, 106, 61, 0.14);
+  --color-blue-100: rgba(255, 106, 61, 0.2);
+  --color-blue-500: #ff8a5c;
+  --color-blue-600: #ffb23d;
+  --color-blue-700: #ff6a3d;
+  --color-blue-800: #ff8a5c;
+
+  /* status */
+  --color-green-50: rgba(52, 211, 153, 0.12);
+  --color-green-100: rgba(52, 211, 153, 0.15);
+  --color-green-600: #34d399;
+  --color-green-700: #34d399;
+  --color-green-800: #34d399;
+  --color-amber-50: rgba(251, 191, 36, 0.12);
+  --color-amber-100: rgba(251, 191, 36, 0.15);
+  --color-amber-600: #fbbf24;
+  --color-amber-700: #fbbf24;
+  --color-amber-800: #fbbf24;
+  --color-red-50: rgba(248, 113, 113, 0.12);
+  --color-red-100: rgba(248, 113, 113, 0.15);
+  --color-red-600: #f87171;
+  --color-red-700: #f87171;
+  --color-red-800: #fb8f8f;
+}
+
 :root {
-  --text: #6b6375;
-  --text-h: #08060d;
-  --bg: #fff;
-  --border: #e5e4e7;
-  --code-bg: #f4f3ec;
-  --accent: #aa3bff;
-  --accent-bg: rgba(170, 59, 255, 0.1);
-  --accent-border: rgba(170, 59, 255, 0.5);
-  --social-bg: rgba(244, 243, 236, 0.5);
-  --shadow:
-    rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
-
-  --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --heading: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --mono: ui-monospace, Consolas, monospace;
-
-  font: 18px/145% var(--sans);
-  letter-spacing: 0.18px;
-  color-scheme: light dark;
-  color: var(--text);
-  background: var(--bg);
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-
-  @media (max-width: 1024px) {
-    font-size: 16px;
-  }
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --text: #9ca3af;
-    --text-h: #f3f4f6;
-    --bg: #16171d;
-    --border: #2e303a;
-    --code-bg: #1f2028;
-    --accent: #c084fc;
-    --accent-bg: rgba(192, 132, 252, 0.15);
-    --accent-border: rgba(192, 132, 252, 0.5);
-    --social-bg: rgba(47, 48, 58, 0.5);
-    --shadow:
-      rgba(0, 0, 0, 0.4) 0 10px 15px -3px, rgba(0, 0, 0, 0.25) 0 4px 6px -2px;
-  }
-
-  #social .button-icon {
-    filter: invert(1) brightness(2);
-  }
-}
-
-#root {
-  width: 1126px;
-  max-width: 100%;
-  margin: 0 auto;
-  text-align: center;
-  border-inline: 1px solid var(--border);
-  min-height: 100svh;
-  display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
+  color-scheme: dark;
 }
 
 body {
-  margin: 0;
-}
-
-h1,
-h2 {
-  font-family: var(--heading);
-  font-weight: 500;
-  color: var(--text-h);
-}
-
-h1 {
-  font-size: 56px;
-  letter-spacing: -1.68px;
-  margin: 32px 0;
-  @media (max-width: 1024px) {
-    font-size: 36px;
-    margin: 20px 0;
-  }
-}
-h2 {
-  font-size: 24px;
-  line-height: 118%;
-  letter-spacing: -0.24px;
-  margin: 0 0 8px;
-  @media (max-width: 1024px) {
-    font-size: 20px;
-  }
-}
-p {
-  margin: 0;
-}
-
-code,
-.counter {
-  font-family: var(--mono);
-  display: inline-flex;
-  border-radius: 4px;
-  color: var(--text-h);
-}
-
-code {
-  font-size: 15px;
-  line-height: 135%;
-  padding: 4px 8px;
-  background: var(--code-bg);
+  -webkit-font-smoothing: antialiased;
+  min-height: 100vh;
+  color: #e9edf5;
+  background:
+    radial-gradient(900px 500px at 85% -10%, rgba(79, 107, 255, 0.18), transparent 60%),
+    radial-gradient(700px 420px at 0% 100%, rgba(255, 106, 61, 0.14), transparent 60%),
+    #0a0c11;
+  background-attachment: fixed;
 }

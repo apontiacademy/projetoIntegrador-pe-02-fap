@@ -2,16 +2,15 @@ package br.com.terabits.backend_terabits.api.controller;
 
 import br.com.terabits.backend_terabits.domain.entity.User;
 import br.com.terabits.backend_terabits.service.AuthService;
-import jakarta.validation.Valid;
-import jakarta.validation.constraints.Email;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
-import java.util.Map;
 import java.util.UUID;
 
 @RestController
@@ -24,37 +23,27 @@ public class AuthController {
         this.authService = authService;
     }
 
-    public record RegisterRequest(
-        @NotBlank @Size(min = 2, max = 120) String name,
-        @NotBlank @Email @Size(max = 180) String email,
-        @NotBlank @Size(min = 6, max = 100) String password
-    ) {}
-
-    public record LoginRequest(
-        @NotBlank @Email String email,
-        @NotBlank String password
-    ) {}
-
-    @PostMapping("/register")
-    public ResponseEntity<?> register(@Valid @RequestBody RegisterRequest req) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(authService.register(req.name(), req.email(), req.password()));
-    }
+    public record LoginRequest(String email, String password) {}
+    public record RegisterRequest(String name, String email, String password) {}
+    public record UserResponse(UUID id, String name, String email, String role) {}
 
     @PostMapping("/login")
-    public ResponseEntity<?> login(@Valid @RequestBody LoginRequest req) {
-        return ResponseEntity.ok(authService.login(req.email(), req.password()));
+    public AuthService.AuthResult login(@RequestBody LoginRequest request) {
+        return authService.login(request.email(), request.password());
+    }
+
+    @PostMapping("/register")
+    public AuthService.AuthResult register(@RequestBody RegisterRequest request) {
+        return authService.register(request.name(), request.email(), request.password());
     }
 
     @GetMapping("/me")
-    public ResponseEntity<?> me(Authentication authentication) {
-        UUID userId = (UUID) authentication.getPrincipal();
+    public UserResponse me(Authentication authentication) {
+        if (authentication == null || authentication.getPrincipal() == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Não autenticado.");
+        }
+        UUID userId = UUID.fromString(authentication.getPrincipal().toString());
         User user = authService.getById(userId);
-        return ResponseEntity.ok(Map.of(
-            "id", user.getId(),
-            "name", user.getName(),
-            "email", user.getEmail(),
-            "role", user.getRole(),
-            "createdAt", user.getCreatedAt()
-        ));
+        return new UserResponse(user.getId(), user.getName(), user.getEmail(), user.getRole());
     }
 }
