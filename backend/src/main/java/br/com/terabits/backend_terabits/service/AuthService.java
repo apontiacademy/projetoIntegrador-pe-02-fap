@@ -2,6 +2,7 @@ package br.com.terabits.backend_terabits.service;
 
 import br.com.terabits.backend_terabits.domain.entity.User;
 import br.com.terabits.backend_terabits.domain.repository.UserRepository;
+import br.com.terabits.backend_terabits.security.CryptoService;
 import br.com.terabits.backend_terabits.security.JwtService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -22,6 +23,7 @@ public class AuthService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final CryptoService cryptoService;
     private final RestClient restClient = RestClient.create();
 
     @Value("${terabits.github.client-id:}")
@@ -30,7 +32,9 @@ public class AuthService {
     @Value("${terabits.github.client-secret:}")
     private String githubClientSecret;
 
-    public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder, JwtService jwtService) {
+    public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder, JwtService jwtService,
+                       CryptoService cryptoService) {
+        this.cryptoService = cryptoService;
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
@@ -131,14 +135,25 @@ public class AuthService {
         String normalizedEmail = email.trim().toLowerCase();
         String finalName = name;
 
-        User user = userRepository.findByEmail(normalizedEmail).orElseGet(() -> {
-            User newUser = new User();
-            newUser.setName(finalName);
-            newUser.setEmail(normalizedEmail);
-            newUser.setPasswordHash(passwordEncoder.encode(UUID.randomUUID().toString()));
-            newUser.setRole("DEVELOPER");
-            return userRepository.save(newUser);
-        });
+        Long githubId = ((Number) githubUser.get("id")).longValue();
+
+        User user = userRepository.findByGithubId(githubId)
+            .or(() -> userRepository.findByEmail(normalizedEmail))
+            .orElseGet(() -> {
+                User newUser = new User();
+                newUser.setName(finalName);
+                newUser.setEmail(normalizedEmail);
+                newUser.setPasswordHash(passwordEncoder.encode(UUID.randomUUID().toString()));
+                newUser.setRole("DEVELOPER");
+                return newUser;
+            });
+
+        // O token é guardado cifrado, no formato iv:authTag:valor
+        CryptoService.EncryptedPayload encrypted = cryptoService.encrypt(accessToken);
+        user.setGithubId(githubId);
+        user.setGithubUsername(login);
+        user.setGithubAccessToken(String.join(":", encrypted.iv(), encrypted.authTag(), encrypted.encryptedValue()));
+        user = userRepository.save(user);
 
         String token = jwtService.generateToken(user.getId(), user.getEmail(), user.getRole());
         return new AuthResult(token, user.getId(), user.getName(), user.getEmail(), user.getRole());

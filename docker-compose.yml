@@ -20,7 +20,6 @@ services:
     restart: unless-stopped
     ports:
       - "2222:22"
-      - "4000-4020:4000-4020"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - ./infra/keys/id_ed25519.pub:/tmp/id_ed25519.pub:ro

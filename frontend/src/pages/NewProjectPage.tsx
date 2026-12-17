@@ -1,7 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../api'
+import { ApiError, GITHUB_LOGIN_URL } from '../api/http'
 import { btnOutline, btnPrimary, cardClass, inputClass, labelClass } from '../components/ui'
+import type { GitHubRepository } from '../types'
 import { errorMessage, slugify } from '../utils'
 
 interface EnvPair {
@@ -20,7 +22,31 @@ export default function NewProjectPage() {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  // null = carregando
+  const [repositories, setRepositories] = useState<GitHubRepository[] | null>(null)
+  const [repositoriesError, setRepositoriesError] = useState<string | null>(null)
+
   const slug = slugify(name)
+
+  useEffect(() => {
+    api
+      .listRepositories()
+      .then(setRepositories)
+      .catch((e: unknown) => {
+        setRepositories([])
+        setRepositoriesError(
+          e instanceof ApiError && e.status === 409
+            ? 'Entre com o GitHub para ver seus repositórios.'
+            : `Não foi possível listar os repositórios: ${errorMessage(e)}`,
+        )
+      })
+  }, [])
+
+  function selectRepository(fullName: string) {
+    setRepository(fullName)
+    const selected = repositories?.find((r) => r.fullName === fullName)
+    if (selected) setBranch(selected.defaultBranch)
+  }
 
   function updateVar(index: number, field: 'key' | 'value', value: string) {
     setEnvVars((list) => list.map((v, i) => (i === index ? { ...v, [field]: value } : v)))
@@ -29,7 +55,7 @@ export default function NewProjectPage() {
   function validate(): string | null {
     if (!name.trim() || !slug) return 'Informe o nome do projeto.'
     if (!/^[\w.-]+\/[\w.-]+$/.test(repository.trim()))
-      return 'O repositório deve estar no formato organizacao/repositorio.'
+      return 'Selecione o repositório.'
     if (!branch.trim()) return 'Informe a branch de deploy.'
     if (!workflowFile.trim()) return 'Informe o arquivo de workflow.'
     const port = Number(internalPort)
@@ -122,12 +148,28 @@ export default function NewProjectPage() {
           </div>
           <div>
             <label className={labelClass}>Repositório GitHub *</label>
-            <input
-              className={inputClass}
-              placeholder="organizacao/repositorio"
+            <select
+              className={`${inputClass} [color-scheme:dark]`}
               value={repository}
-              onChange={(e) => setRepository(e.target.value)}
-            />
+              disabled={!repositories?.length}
+              onChange={(e) => selectRepository(e.target.value)}
+            >
+              <option value="">
+                {repositories === null ? 'Carregando…' : 'Selecione um repositório'}
+              </option>
+              {repositories?.map((r) => (
+                <option key={r.fullName} value={r.fullName}>
+                  {r.fullName}
+                  {r.isPrivate ? ' (privado)' : ''}
+                </option>
+              ))}
+            </select>
+            {repositoriesError && (
+              <p className="mt-1 text-xs text-slate-500">
+                {repositoriesError}{' '}
+                <a href={GITHUB_LOGIN_URL} className="underline">Conectar GitHub</a>
+              </p>
+            )}
           </div>
           <div>
             <label className={labelClass}>Branch de Deploy *</label>
