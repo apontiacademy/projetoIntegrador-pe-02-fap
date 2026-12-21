@@ -1,0 +1,15 @@
+services:
+  vps-ssh:
+    volumes:
+      - type: bind
+        source: ./keys/executor.pub
+        target: /run/keys/executor.pub
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./keys/sftp.pub
+        target: /run/keys/sftp.pub
+        read_only: true
+        bind:
+          create_host_path: false

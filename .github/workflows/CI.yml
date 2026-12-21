@@ -1,0 +1,192 @@
+name: CI - Plataforma
+
+on:
+  pull_request:
+    branches: [develop]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  painel:
+    name: Teraploy | validar apps/frontend
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: apps/frontend
+
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - name: Instalar dependências npm do painel pelo lockfile
+        run: npm ci --no-audit --no-fund
+
+      - name: Auditar dependências do Teraploy
+        run: npm audit --package-lock-only --include=dev --audit-level=high
+
+      - name: Executar ESLint
+        run: npm run lint
+
+      - name: Conferir tipos do contrato OpenAPI
+        run: |
+          npm run api:types
+          git diff --exit-code -- src/api/schema.d.ts
+
+      - name: Verificar tipos
+        run: npm run typecheck
+
+      - name: Executar testes
+        run: npm test
+
+  api:
+    name: API | Java 21 e integração HTTP
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: teraploy_test
+          POSTGRES_USER: teraploy
+          POSTGRES_PASSWORD: ci
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U teraploy -d teraploy_test"
+          --health-interval 3s --health-timeout 3s --health-retries 20
+
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: apps/backend/pom.xml
+
+      - name: Compilar e testar com Flyway e PostgreSQL
+        shell: pwsh
+        env:
+          TERAPLOY_TEST_JDBC_URL: jdbc:postgresql://127.0.0.1:${{ job.services.postgres.ports['5432'] }}/teraploy_test
+          TERAPLOY_TEST_DB_USER: teraploy
+          TERAPLOY_TEST_DB_PASSWORD: ci
+        run: ./scripts/verify-java.ps1 -UseTestDatabase
+
+      - name: Auditar dependências do JAR
+        shell: pwsh
+        run: |
+          $report = docker run --rm -v "${env:GITHUB_WORKSPACE}/apps/backend/target:/artifacts:ro" `
+            aquasec/trivy:0.69.3@sha256:bcc376de8d77cfe086a917230e818dc9f8528e3c852f7b1aff648949b6258d1c `
+            rootfs --scanners vuln --severity HIGH,CRITICAL --format json --no-progress --offline-scan /artifacts
+          if ($LASTEXITCODE) { throw 'Falha na execução do Trivy.' }
+          $jars = ($report | ConvertFrom-Json).Results | Where-Object Type -eq 'jar'
+          if (!$jars) { throw 'Nenhum JAR foi analisado.' }
+          $sources = Get-ChildItem apps/backend/src/main -Recurse -File
+          if (!$sources) { throw 'Fontes da API ausentes.' }
+          $views = $sources | Select-String 'xslt|SseEmitter|ServerSentEvent|event.stream|FragmentsRendering|ModelAndView'
+          $blocked = 0
+          foreach ($finding in $jars.Vulnerabilities) {
+            $id = $finding.VulnerabilityID
+            $name = $finding.PkgName
+            $version = $finding.InstalledVersion
+            # Ver análise de aplicabilidade e avisos oficiais no README.
+            if (!$views -and $name -eq 'org.springframework:spring-webmvc' -and $version -eq '6.2.19' -and
+                $id -in 'CVE-2026-47884','CVE-2026-47890') {
+              Write-Output "::warning::$id em $name $version. Revisar se houver uso de XSLT ou fragmentos via SSE."
+              continue
+            }
+            Write-Output "::error::$id em $name $version. Correção: $($finding.FixedVersion)"
+            $blocked++
+          }
+          if ($blocked) { throw "$blocked alerta(s) de dependência bloqueiam a CI." }
+
+  compose:
+    name: Compose | PostgreSQL, API e painel
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+
+      - name: Verificar o protocolo do executor da VPS
+        run: python3 infra/vps-simulada/ssh/test_executor.py
+
+      - name: Construir imagens e verificar prontidão e versão
+        shell: bash
+        env:
+          POSTGRES_USER: teraploy
+          POSTGRES_DB: teraploy_ci
+          GIT_SHA: ${{ github.sha }}
+        run: |
+          export POSTGRES_PASSWORD APP_SIGNING_KEY APP_ENCRYPTION_KEY
+          POSTGRES_PASSWORD=$(openssl rand -hex 32)
+          APP_SIGNING_KEY=$(openssl rand -hex 32)
+          APP_ENCRYPTION_KEY=$(openssl rand -hex 32)
+          trap 'if [ "$?" -ne 0 ]; then docker compose logs --tail 80; fi; docker compose down -v' EXIT
+          docker compose config --quiet
+          docker compose up --build --wait --wait-timeout 120
+          for endpoint in live ready; do
+            curl -fsS --max-time 10 "http://127.0.0.1:3000/api/v1/health/$endpoint" |
+              jq -e '.status == "ok"'
+          done
+          curl -fsS --max-time 10 http://127.0.0.1:8080/ -o "$RUNNER_TEMP/teraploy.html"
+          grep -Fq 'Acessar minha conta' "$RUNNER_TEMP/teraploy.html"
+          curl -fsS --max-time 10 http://127.0.0.1:8080/api/v1/auth/context | jq -e '.csrfToken | length > 0' > /dev/null
+          curl -fsS --max-time 10 http://127.0.0.1:8080/health |
+            jq -e --arg sha "$GIT_SHA" '.status == "ok" and .version == $sha'
+
+  segredos:
+    name: Segurança | Gitleaks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Procurar segredos nos commits do PR
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          docker run --rm --network none \
+            --user "$(id -u):$(id -g)" \
+            -v "$GITHUB_WORKSPACE:/repo:ro" -w /repo \
+            ghcr.io/gitleaks/gitleaks:v8.30.1 \
+            git --redact --log-opts="${BASE_SHA}..${HEAD_SHA}" .
+
+  codigo:
+    name: Segurança | Semgrep
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+
+      - name: Analisar o código do painel e da API
+        run: |
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/src:ro" -w /src \
+            semgrep/semgrep:1.187.0 \
+            semgrep scan --config p/javascript --config p/typescript --config p/java \
+             --metrics=off --error apps/frontend/src/ apps/backend/src/

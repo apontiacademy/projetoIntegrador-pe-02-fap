@@ -1,0 +1,11 @@
+node_modules/
+dist/
+*.log
+.env
+.env.*
+!.env.example
+
+# Infra / VPS Simulada (protege chaves locais e estado do Vagrant)
+infra/vps-simulada/.vagrant/
+infra/vps-simulada/keys/*
+!infra/vps-simulada/keys/.gitkeep

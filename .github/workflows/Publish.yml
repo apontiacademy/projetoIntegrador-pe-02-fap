@@ -1,0 +1,107 @@
+name: Publicar imagem do painel
+
+on:
+  push:
+    tags:
+      - 'painel-v*'
+
+permissions: {}
+
+jobs:
+  publicar:
+    name: Testar e publicar no GHCR
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Obter o commit marcado
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Conferir origem e definir a versão
+        shell: bash
+        run: |
+          commit_sha=$(git rev-parse HEAD)
+
+          if ! git merge-base --is-ancestor "$commit_sha" origin/develop; then
+            echo "::error::O commit marcado precisa estar integrado em develop."
+            exit 1
+          fi
+
+          repositorio="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/teraploy-painel"
+          tag="sha-${commit_sha}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+
+          {
+            echo "COMMIT_SHA=$commit_sha"
+            echo "REPOSITORIO=$repositorio"
+            echo "IMAGEM=$repositorio:$tag"
+          } >> "$GITHUB_ENV"
+
+      - name: Construir a imagem do painel
+        run: |
+          docker build \
+            --build-arg "GIT_SHA=$COMMIT_SHA" \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --tag "$IMAGEM" ./apps/frontend
+
+      - name: Testar a rota de saúde da imagem
+        shell: bash
+        run: |
+          container=$(docker run --detach --publish 127.0.0.1::8080 "$IMAGEM")
+          trap 'docker rm -f "$container" >/dev/null' EXIT
+
+          endereco=$(docker port "$container" 8080/tcp)
+          resposta="$RUNNER_TEMP/health.json"
+
+          codigo=$(curl --silent --show-error \
+            --retry 8 --retry-delay 1 --retry-all-errors --max-time 3 \
+            --output "$resposta" --write-out '%{http_code}' \
+            "http://$endereco/health")
+
+          if [[ "$codigo" != "200" ]]; then
+            docker logs "$container"
+            echo "::error::A rota /health retornou HTTP $codigo."
+            exit 1
+          fi
+
+          if ! jq -e --arg sha "$COMMIT_SHA" \
+            '.status == "ok" and .version == $sha' "$resposta" >/dev/null; then
+            echo "::error::A resposta de /health não confirmou o status e o SHA esperados."
+            cat "$resposta"
+            exit 1
+          fi
+
+          echo "Saúde confirmada para o commit $COMMIT_SHA."
+
+      - name: Autenticar no GHCR
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          printf '%s' "$GHCR_TOKEN" |
+            docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+
+      - name: Publicar e registrar o digest
+        shell: bash
+        run: |
+          docker push "$IMAGEM" | tee "$RUNNER_TEMP/docker-push.log"
+
+          digest=$(awk '/digest: sha256:/ {print $3}' "$RUNNER_TEMP/docker-push.log")
+          if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "::error::O push terminou, mas o digest do GHCR não foi identificado."
+            exit 1
+          fi
+
+          {
+            echo "### Imagem do painel publicada"
+            echo "- Tag Git: \`$GITHUB_REF_NAME\`"
+            echo "- Commit: \`$COMMIT_SHA\`"
+            echo "- Imagem: \`$IMAGEM\`"
+            echo "- Referência para P3: \`$REPOSITORIO@$digest\`"
+            echo "- Execução: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT"
+          } >> "$GITHUB_STEP_SUMMARY"

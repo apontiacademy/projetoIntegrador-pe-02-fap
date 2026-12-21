@@ -1,0 +1,46 @@
+Vagrant.configure("2") do |config|
+  # Imagem base Ubuntu 24.04 mantida pelo projeto Bento (bem estável no VirtualBox)
+  config.vm.box = "bento/ubuntu-24.04"
+  config.vm.hostname = "teraploy-vps-lab"
+
+  # 1) Movemos o SSH administrativo do próprio Vagrant da porta 2222 para a 2200,
+  #    deixando a 2222 livre exclusivamente para a nossa VPS simulada.
+  config.vm.network "forwarded_port", guest: 22, host: 2200, host_ip: "127.0.0.1", id: "ssh"
+
+  # 2) Porta SSH da VPS simulada (escutando APENAS no loopback do seu Windows)
+  config.vm.network "forwarded_port", guest: 2222, host: 2222, host_ip: "127.0.0.1"
+  config.vm.network "forwarded_port", guest: 2223, host: 2223, host_ip: "127.0.0.1"
+
+  # 3) Faixa de portas das aplicações (4000 a 4020), também só em 127.0.0.1
+  (4000..4020).each do |port|
+    config.vm.network "forwarded_port", guest: port, host: port, host_ip: "127.0.0.1"
+  end
+
+  # Proteção contra vazamento acidental: impede subir a VM se a chave privada
+  # do Worker estiver dentro da pasta sincronizada keys/ (somente worker.pub é permitido).
+  if File.exist?(File.join(__dir__, "keys", "worker"))
+    raise "ERRO DE SEGURANCA: chave privada detectada em infra/vps-simulada/keys/worker. Mova-a para fora do repositorio (ex: ~/.ssh/teraploy/worker) e mantenha apenas keys/worker.pub."
+  end
+
+  # Espelha esta pasta do Windows em /srv/teraploy-vps dentro da VM
+  # keys/ recebe worker.pub e, para a automação, executor.pub e sftp.pub.
+  config.vm.synced_folder ".", "/srv/teraploy-vps"
+
+  # Limita recursos da VM no VirtualBox
+  config.vm.provider "virtualbox" do |vb|
+    vb.name = "teraploy-vps-lab"
+    vb.memory = 2048
+    vb.cpus = 2
+  end
+
+  # Instala Docker Engine + Compose automaticamente na primeira vez que rodar `vagrant up`
+  config.vm.provision "shell", inline: <<-SHELL
+    set -e
+    if ! command -v docker >/dev/null 2>&1; then
+      apt-get update
+      apt-get install -y ca-certificates curl
+      curl -fsSL https://get.docker.com | sh
+      usermod -aG docker vagrant
+    fi
+  SHELL
+end

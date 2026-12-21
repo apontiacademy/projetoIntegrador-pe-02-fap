@@ -1,0 +1,32 @@
+services:
+  api:
+    environment:
+      TERAPLOY_WORKER_ENABLED: "true"
+      GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:?Configure o OAuth GitHub}
+      GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:?Configure o OAuth GitHub}
+      VPS_HOST: ${VPS_HOST:-host.docker.internal}
+      VPS_PORT: ${VPS_PORT:-2222}
+      VPS_SFTP_PORT: ${VPS_SFTP_PORT:-2223}
+      VPS_KEY: /run/worker/key
+      VPS_SFTP_KEY: /run/worker/sftp_key
+      VPS_KNOWN_HOSTS: /run/worker/known_hosts
+      VPS_PUBLIC_ORIGIN: ${VPS_PUBLIC_ORIGIN:-http://127.0.0.1}
+    volumes:
+      - type: bind
+        source: ${VPS_KEY_FILE:?Defina o arquivo da chave privada do worker}
+        target: /run/worker/key
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${VPS_SFTP_KEY_FILE:?Defina o arquivo da chave privada SFTP}
+        target: /run/worker/sftp_key
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${VPS_HOSTS_FILE:?Defina o arquivo known_hosts verificado}
+        target: /run/worker/known_hosts
+        read_only: true
+        bind:
+          create_host_path: false

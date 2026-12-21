@@ -1,0 +1,78 @@
+name: Deploy do Teraploy
+run-name: Teraploy ${{ inputs.deploy_id }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      deploy_id:
+        description: ID da operação no Teraploy
+        required: true
+        type: string
+      expected_sha:
+        description: Commit autorizado pelo painel
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Conferir operação e commit
+        env:
+          OPERATION: ${{ inputs.deploy_id }}
+          EXPECTED: ${{ inputs.expected_sha }}
+        run: |
+          [[ "$OPERATION" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]]
+          [[ "$EXPECTED" == "$GITHUB_SHA" && "$GITHUB_REF_TYPE" == branch && "$GITHUB_RUN_ATTEMPT" == 1 ]]
+          echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}:run-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+
+      - name: Testar e construir a imagem do painel
+        run: |
+          docker build --target build --build-arg GIT_SHA="$GITHUB_SHA" -t panel-test apps/frontend
+          docker run --rm --network none panel-test npm test
+          docker run --rm --network none panel-test npm run typecheck
+          docker build --build-arg GIT_SHA="$GITHUB_SHA" -t "$IMAGE" apps/frontend
+          docker run -d --name candidate -p 127.0.0.1:18080:8080 "$IMAGE"
+          trap 'docker rm -f candidate' EXIT
+          health=$(curl -fsS --retry 8 --retry-all-errors --retry-delay 2 \
+            --connect-timeout 2 --max-time 3 http://127.0.0.1:18080/health)
+          jq -e --arg sha "$GITHUB_SHA" '.status=="ok" and .version==$sha' <<< "$health"
+
+      - name: Verificar a imagem com Trivy
+        run: |
+          docker save -o "$RUNNER_TEMP/image.tar" "$IMAGE"
+          docker run --rm -v "$RUNNER_TEMP/image.tar:/image.tar:ro" \
+            aquasec/trivy:0.69.3@sha256:bcc376de8d77cfe086a917230e818dc9f8528e3c852f7b1aff648949b6258d1c \
+            image --input /image.tar --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1
+
+      - name: Publicar no GHCR e registrar o digest
+        id: push
+        env:
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OPERATION: ${{ inputs.deploy_id }}
+        run: |
+          echo "$REGISTRY_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          trap 'docker logout ghcr.io' EXIT
+          docker push "$IMAGE" | tee "$RUNNER_TEMP/push.log"
+          digest=$(sed -nE 's/^.*digest: sha256:([a-f0-9]{64}) size: .*/\1/p' "$RUNNER_TEMP/push.log")
+          [[ "$digest" =~ ^[0-9a-f]{64}$ ]]
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          jq -n --arg id "$OPERATION" --arg sha "$GITHUB_SHA" --arg image "$IMAGE" \
+            --arg digest "sha256:$digest" --arg run "$GITHUB_RUN_ID" --arg attempt "$GITHUB_RUN_ATTEMPT" \
+            '{deploy_id:$id,sha:$sha,image:$image,digest:$digest,run_id:$run,run_attempt:$attempt}' > deployment.json
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: teraploy-${{ inputs.deploy_id }}-${{ github.run_attempt }}-${{ steps.push.outputs.digest }}
+          path: deployment.json
+          if-no-files-found: error
+          retention-days: 14

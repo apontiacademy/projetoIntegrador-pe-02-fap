@@ -1,0 +1,30 @@
+server:
+  address: ${BIND_ADDRESS:127.0.0.1}
+  port: ${PORT:3000}
+  forward-headers-strategy: none
+spring:
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://127.0.0.1:55432/teraploy}
+    username: ${DATABASE_USER:teraploy}
+    password: ${DATABASE_PASSWORD:teraploy_local}
+    hikari:
+      connection-init-sql: SET TIME ZONE 'UTC'
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
+teraploy:
+  origin: ${APP_ORIGIN:http://localhost:3000}
+  local-http: ${LOCAL_HTTP:false}
+  signing-key: ${APP_SIGNING_KEY:}
+  encryption-key: ${APP_ENCRYPTION_KEY:}
+  worker:
+    enabled: ${TERAPLOY_WORKER_ENABLED:false}
+logging:
+  level:
+    org.springframework.security.config.annotation.authentication.configuration.InitializeUserDetailsBeanManagerConfigurer: ERROR
+springdoc:
+  api-docs:
+    enabled: ${SWAGGER_ENABLED:true}
+  swagger-ui:
+    enabled: ${SWAGGER_ENABLED:true}
+    path: /swagger-ui.html

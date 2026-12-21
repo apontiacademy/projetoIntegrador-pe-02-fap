@@ -1,0 +1,60 @@
+services:
+  # 1) Motor Docker interno (DinD = Docker-in-Docker)
+  vps-dind:
+    image: docker:27-dind
+    container_name: teraploy-vps-dind
+    hostname: vps-dind
+    privileged: true
+    restart: unless-stopped
+    cpus: 1.5
+    mem_limit: 1536m
+    pids_limit: 512
+    environment:
+      # Faz o DinD gerar certificados TLS automáticos em /certs/client
+      DOCKER_TLS_CERTDIR: /certs
+    ports:
+      # Amarrado apenas ao loopback (127.0.0.1) por padrão para isolar a VPS na máquina local.
+      # Em caso de uso dentro da VM Vagrant (NAT), sobrescreva com VPS_BIND_ADDR=0.0.0.0.
+      - "${VPS_BIND_ADDR:-127.0.0.1}:4000-4020:4000-4020"
+    volumes:
+      # Persiste a CA internamente no vps-dind (nunca exposta ao vps-ssh) para sobreviver a recriações
+      - dind_certs_ca:/certs/ca
+      - dind_certs_client:/certs/client
+      - dind_data:/var/lib/docker
+    networks:
+      - vps_internal
+
+  # 2) Servidor OpenSSH que recebe o Worker e controla o vps-dind
+  vps-ssh:
+    build: ./ssh
+    container_name: teraploy-vps-ssh
+    restart: unless-stopped
+    cpus: 0.5
+    mem_limit: 256m
+    pids_limit: 128
+    depends_on:
+      - vps-dind
+    ports:
+      - "${VPS_BIND_ADDR:-127.0.0.1}:2222:2222"
+      - "${VPS_BIND_ADDR:-127.0.0.1}:2223:2223"
+    volumes:
+      # Lê os certificados gerados pelo vps-dind (somente leitura)
+      - dind_certs_client:/certs/client:ro
+      # Persiste a chave de identidade (HostKey) do servidor SSH
+      - ssh_host_keys:/etc/ssh/host_keys
+      - executor_data:/home/teraploy/.teraploy
+      # Monta a chave pública do Worker num caminho temporário (o entrypoint ajusta permissões)
+      - ./keys/worker.pub:/run/keys/worker.pub:ro
+    networks:
+      - vps_internal
+
+volumes:
+  dind_certs_ca:
+  dind_certs_client:
+  dind_data:
+  ssh_host_keys:
+  executor_data:
+
+networks:
+  vps_internal:
+    driver: bridge

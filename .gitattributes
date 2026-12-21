@@ -1,0 +1,13 @@
+# Garante que arquivos executados/lidos dentro de containers Linux e da VM Vagrant sempre usem LF
+*.sh text eol=lf
+Dockerfile text eol=lf
+sshd_config text eol=lf
+Vagrantfile text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+apps/backend/mvnw text eol=lf
+apps/backend/mvnw.cmd text eol=crlf
+apps/frontend/**/*.ts text eol=lf
+apps/frontend/**/*.tsx text eol=lf
+apps/frontend/**/*.js text eol=lf
+*.py text eol=lf
