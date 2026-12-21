@@ -94,6 +94,16 @@ npm install
 npm run dev
 ```
 
+### 5. Abrir o túnel (necessário para o deploy concluir)
+
+O GitHub avisa a API do fim do build por webhook, então a API precisa de uma URL pública. Instale o [cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/) e, em outro terminal, na raiz do projeto e com o backend rodando:
+
+```bash
+python3 infra/scripts/tunnel.py
+```
+
+No Windows, use `python`. Deixe o terminal aberto e espere a mensagem "Túnel pronto" (cerca de 2 minutos). Sem o túnel, o deploy fica parado em "Em fila". Se ele cair, reinicie o script e dispare um novo deploy.
+
 | Serviço | Endereço |
 | :--- | :--- |
 | Painel web | <http://localhost:5173> |
@@ -104,7 +114,7 @@ Não há usuário pronto no banco: na tela de login, use **Criar conta**. O cada
 
 ### Parar
 
-`Ctrl + C` nos terminais do backend e do frontend, depois `docker compose down` na raiz. Os dados são preservados; a opção `-v` apaga o banco.
+`Ctrl + C` nos terminais do backend, do frontend e do túnel, depois `docker compose down` na raiz. Os dados são preservados; a opção `-v` apaga o banco.
 
 ---
 
