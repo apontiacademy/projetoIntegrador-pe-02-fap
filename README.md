@@ -100,7 +100,7 @@ npm run dev
 | API | <http://localhost:8080> |
 | Swagger | <http://localhost:8080/swagger-ui.html> |
 
-Não há usuário pronto no banco: na tela de login, use **Criar conta**.
+Não há usuário pronto no banco: na tela de login, use **Criar conta**. O cadastro por e-mail e senha não depende de nenhum segredo, então quem for testar a plataforma consegue entrar sem o login com GitHub.
 
 ### Parar
 
@@ -122,6 +122,8 @@ Para o login com GitHub, peça o *client secret* a quem administra o app OAuth e
 | `AES_MASTER_KEY` | gerado | Chave de 64 caracteres hexadecimais que cifra variáveis e tokens |
 | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | ID do app de desenvolvimento; sem segredo | Login com GitHub |
 | `GITHUB_WEBHOOK_SECRET` | gerado | Validação da assinatura do webhook |
+| `FRONTEND_URL` | `http://localhost:5173` | Endereço do frontend (redirecionamento pós-login e CORS) |
+| `GITHUB_REDIRECT_URI` | `http://localhost:8080/login/oauth2/code/github` | Callback do login GitHub; em produção use `https://<api>/login/oauth2/code/github` e cadastre o mesmo valor no app OAuth |
 | `PUBLIC_URL` | URL gravada pelo túnel | Endereço público usado no webhook |
 | `VPS_HOST`, `VPS_SSH_PORT`, `VPS_USER` | `localhost`, `2222`, `deploy-terabits` | Acesso SSH à VPS |
 | `VPS_KEY_PATH` | `./infra/keys/id_ed25519` | Chave privada SSH |

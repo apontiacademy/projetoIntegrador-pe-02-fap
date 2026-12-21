@@ -25,6 +25,7 @@ spring:
 
 terabits:
   public-url: ${PUBLIC_URL:}
+  frontend-url: ${FRONTEND_URL:http://localhost:5173}
   security:
     jwt-secret: ${JWT_SECRET}
     jwt-expiration-ms: 86400000
@@ -33,6 +34,7 @@ terabits:
     webhook-secret: ${GITHUB_WEBHOOK_SECRET}
     client-id: ${GITHUB_CLIENT_ID:Ov23liFzbisvzjSgsndf}
     client-secret: ${GITHUB_CLIENT_SECRET:}
+    redirect-uri: ${GITHUB_REDIRECT_URI:http://localhost:8080/login/oauth2/code/github}
   vps:
     host: ${VPS_HOST:localhost}
     port: ${VPS_SSH_PORT:2222}
