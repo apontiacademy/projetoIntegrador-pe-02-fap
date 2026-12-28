@@ -3,7 +3,7 @@
 ## 1. Objetivo
 
 Infraestrutura de execução local desenvolvida pela equipe
-Terabits para o Projeto Integrador FullFast do programa FAP.
+TeraFast para o Projeto Integrador FullFast do programa FAP.
 
 O servidor simula uma VPS responsável pela execução e pelo
 gerenciamento das aplicações dos clientes da plataforma FullFast.
@@ -187,14 +187,14 @@ adequada para produção.
 | Deploy Nginx | Aprovado |
 | Acesso HTTP na porta 4000 | Aprovado |
 | Criação automática em ambiente limpo | Pendente |
-| Integração automatizada com backend | Pendente |
+| Integração automatizada com backend | Validada em ambiente local (resultado reportado) |
 
 ## 11. Limitações conhecidas
 
 O Docker Desktop apresentou avisos relacionados a nftables,
 fsverity, blkio e cgroup v1, sem impedir os testes realizados.
 
-A integração com o backend NestJS ainda deverá ser validada.
+A integração com o backend Java 25 e Spring Boot 4 foi reportada como validada em ambiente local, utilizando SSHJ para comunicação SSH/SFTP.
 
 ## 12. Encerramento do ambiente
 
@@ -206,6 +206,6 @@ e a identidade SSH do servidor.
 ## 13. Projeto
 
 Projeto Integrador: FullFast
-Equipe: Terabits
+Equipe: TeraFast
 Programa: FAP - Aponti Academy
 Área: DevOps / Infraestrutura
