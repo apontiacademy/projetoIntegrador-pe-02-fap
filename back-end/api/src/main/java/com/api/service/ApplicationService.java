@@ -157,6 +157,30 @@ public class ApplicationService {
         applicationRepository.delete(app);
     }
 
+    @Transactional
+    public ApplicationResponse stopApplication(Long userId, Long applicationId) {
+        Application app = findOwnedApplicationOrThrow(userId, applicationId);
+
+        if (deploymentRepository.existsByApplicationIdAndStatusIn(
+                applicationId,
+                List.of(
+                        DeploymentStatus.PENDING,
+                        DeploymentStatus.RUNNING,
+                        DeploymentStatus.ROLLBACK
+                )
+        )) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Cannot stop an application while a deployment is in progress"
+            );
+        }
+
+        dockerRemoteClient.stopContainer(app.getSlug());
+        app.setStatus(ApplicationStatus.STOPPED);
+
+        return toResponse(applicationRepository.save(app));
+    }
+
     public String generateUniqueSlug(String name) {
         String normalized = Normalizer.normalize(name == null ? "" : name, Normalizer.Form.NFD)
                 .replaceAll("\\p{InCombiningDiacriticalMarks}+", "")

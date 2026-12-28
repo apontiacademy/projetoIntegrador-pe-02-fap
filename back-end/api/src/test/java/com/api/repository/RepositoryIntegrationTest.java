@@ -23,6 +23,7 @@ import com.api.entity.Application;
 import com.api.entity.Deployment;
 import com.api.entity.EnvVariable;
 import com.api.entity.User;
+import com.api.dto.response.ApplicationResponse;
 import com.api.entity.enums.ApplicationStatus;
 import com.api.entity.enums.DeploymentStatus;
 import com.api.integration.ssh.DockerRemoteClient;
@@ -327,6 +328,60 @@ class RepositoryIntegrationTest {
 
         assertEquals(409, exception.getStatusCode().value());
         assertTrue(applicationRepository.existsById(application.getId()));
+    }
+
+    @Test
+    void shouldStopApplicationAndKeepItsConfiguration() {
+        User user = createUser(123461L, "stop-app-test-user");
+        Application application = createApplication(
+            user,
+            "stop-app-test-api",
+            10006
+        );
+        application.setStatus(ApplicationStatus.ONLINE);
+        applicationRepository.saveAndFlush(application);
+
+        ApplicationResponse response = applicationService.stopApplication(
+            user.getId(),
+            application.getId()
+        );
+        applicationRepository.flush();
+
+        assertEquals(ApplicationStatus.STOPPED, response.status());
+        assertEquals(ApplicationStatus.STOPPED,
+            applicationRepository.findById(application.getId()).orElseThrow().getStatus());
+        verify(dockerRemoteClient).stopContainer(application.getSlug());
+        assertTrue(applicationRepository.existsById(application.getId()));
+    }
+
+    @Test
+    void shouldNotStopApplicationWhileDeploymentIsActive() {
+        User user = createUser(123462L, "active-stop-test-user");
+        Application application = createApplication(
+            user,
+            "active-stop-test-api",
+            10007
+        );
+        applicationRepository.saveAndFlush(application);
+        deploymentRepository.saveAndFlush(
+            createDeployment(
+                application,
+                user,
+                "active-stop-deploy",
+                DeploymentStatus.RUNNING
+            )
+        );
+
+        ResponseStatusException exception = assertThrows(
+            ResponseStatusException.class,
+            () -> applicationService.stopApplication(
+                user.getId(),
+                application.getId()
+            )
+        );
+
+        assertEquals(409, exception.getStatusCode().value());
+        verify(dockerRemoteClient, never()).stopContainer(application.getSlug());
     }
 
     private User createUser(Long githubId, String githubLogin) {
