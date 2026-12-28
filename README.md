@@ -13,6 +13,17 @@ Plataforma self-service de deploy e automação de infraestrutura desenvolvida p
 
 ---
 
+## Documentação técnica
+
+| Documento | Conteúdo |
+|---|---|
+| [Arquitetura](docs/ARCHITECTURE.md) | Componentes, estados, contrato de deploy, execução remota e rollback |
+| [API REST](docs/API.md) | Inventário de 19 rotas, autenticação, permissões e fluxo de integração |
+| [Segurança e DevSecOps](docs/SECURITY.md) | Controles implementados, evidências, limites do laboratório e hardening |
+| [Validação e indicadores](docs/VALIDATION.md) | Resultados aferidos, baselines, metodologia e próximos testes |
+
+Baseline funcional documentada: `6b8e3d7` (main/develop no inventário de 28/12/2026). A documentação foi aprofundada a partir do inventário técnico da revisão `67e0c47`. Os resultados de testes possuem baselines próprios.
+
 ## 1. Sobre o projeto
 
 O FullFast é uma plataforma de automação de deploy inspirada em soluções de mercado como Vercel e Render.
@@ -87,7 +98,7 @@ flowchart LR
     FE -->|"REST / JWT"| BE["Java 25 / Spring Boot"]
     BE -->|"OAuth e repositorios"| GH["GitHub"]
     BE -->|"JPA / Flyway"| DB[("PostgreSQL")]
-    BE --> REDIS[("Redis")]
+    REDIS[("Redis (serviço provisionado)")]
     BE -->|"workflow_dispatch / polling"| GHA["GitHub Actions"]
     GHA -->|"Build e push"| GHCR["GHCR"]
     BE -->|"SSHJ / SSH / SFTP"| EXEC["Execution Server"]
@@ -102,7 +113,7 @@ flowchart LR
 | Frontend | Interface, autenticação e gestão de projetos |
 | Backend | API REST, persistência e orquestração |
 | PostgreSQL | Persistência dos dados |
-| Redis | Serviço auxiliar integrado ao backend |
+| Redis | Serviço provisionado no Compose; uso funcional não validado |
 | GitHub | Autenticação e acesso aos repositórios |
 | GitHub Actions | Automação de build e publicação |
 | GHCR | Armazenamento das imagens Docker |
@@ -144,6 +155,11 @@ FullFast/
 │   ├── execution-server/
 │   └── workflow-templates/
 │       └── deploy.yml
+├── docs/
+│   ├── ARCHITECTURE.md
+│   ├── API.md
+│   ├── SECURITY.md
+│   └── VALIDATION.md
 ├── compose.yaml
 └── README.md
 ```
@@ -159,7 +175,7 @@ FullFast/
 7. O backend acompanha o status da execução.
 8. As configurações são transferidas via SFTP.
 9. O Execution Server executa a imagem Docker.
-10. A aplicação é disponibilizada na porta alocada.
+10. O backend valida se o container permanece em execução e registra o resultado. A disponibilidade HTTP deve ser aferida separadamente.
 
 ```mermaid
 sequenceDiagram
@@ -326,7 +342,7 @@ O repositório da aplicação deve possuir:
 3. Permissões GitHub adequadas.
 4. Configuração compatível de portas e variáveis de ambiente.
 
-O workflow deve respeitar os parâmetros esperados pelo backend FullFast.
+O workflow deve respeitar os parâmetros `deployment_id` e `image_tag`, o nome de execução `FullFast <deployment_id>` e a publicação em `ghcr.io/<owner>/<repo>:<image_tag>`. Consulte o [contrato de integração](docs/ARCHITECTURE.md#contrato-do-repositório-cliente).
 
 ## 11. Integração contínua e testes
 
@@ -404,7 +420,7 @@ O projeto incorpora controles de segurança em diferentes componentes do ciclo d
 | Proteção de variáveis | AES-256-GCM |
 | Comunicação remota | SSH e SFTP |
 | Autenticação SSH | Chaves ED25519 |
-| Identidade do servidor | Persistência das chaves SSH |
+| Identidade do servidor | Verificação de host via `known_hosts` e persistência da chave do servidor |
 | Permissões | Arquivos 600 e diretórios 700 |
 | Backend Docker | Validação de usuário não root na CI |
 | Dependências frontend | npm audit informativo |
@@ -434,7 +450,7 @@ O ambiente atual é destinado a desenvolvimento, demonstração e validação ac
 - Redis está configurado sem senha no ambiente local.
 - As portas da API e do frontend não estão explicitamente vinculadas ao loopback no Compose raiz.
 - A auditoria npm do frontend não bloqueia o pipeline em caso de falha.
-- A integridade das variáveis de ambiente requer validação complementar.
+- A integridade dos valores das variáveis de ambiente até o runtime requer validação complementar; houve divergência observada na demonstração.
 - O provisionamento em provedores externos não faz parte do MVP atual.
 
 A implantação em produção exige revisão de autenticação, autorização, isolamento, rede, credenciais, HTTPS, observabilidade e políticas de segurança.
