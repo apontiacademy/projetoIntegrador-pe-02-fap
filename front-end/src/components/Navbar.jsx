@@ -24,13 +24,13 @@ export default function Navbar() {
   return (
     <header className="sticky top-4 z-40 mx-auto max-w-6xl px-4">
       <div className="flex items-center justify-between rounded-full border border-gray-200/80 bg-white/95 px-5 py-3 shadow-sm backdrop-blur">
-        {/* Logotipo Terabits */}
+        {/* Logotipo FullFast */}
         <Link to="/" className="flex items-center gap-2.5">
           <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gray-900 text-sm font-extrabold text-white">
-            T
+            F
           </span>
           <span className="text-sm font-extrabold tracking-wider text-gray-900">
-            TERABITS
+            FULLFAST
           </span>
           <span className="hidden rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-semibold text-blue-600 sm:inline-block">
             DEPLOY CLOUD
