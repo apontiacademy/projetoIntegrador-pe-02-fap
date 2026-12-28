@@ -10,7 +10,7 @@ const OUTLINE =
 
 export default function PipelineAnimation() {
   return (
-    <div className="pipe mt-10 max-w-[470px] lg:mt-12" aria-hidden="true">
+    <div className="pipe mt-12 max-w-[470px] lg:mt-20" aria-hidden="true">
       <svg viewBox="0 30 520 60" role="presentation" className="block h-auto w-full overflow-visible">
         <defs>
           <linearGradient id="pipe-grad" x1="0" y1="0" x2="1" y2="0">
