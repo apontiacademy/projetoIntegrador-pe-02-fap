@@ -70,3 +70,69 @@ body {
     #0a0c11;
   background-attachment: fixed;
 }
+
+
+
+
+
+/* ===== Tela de login: cartão arredondado e pipeline animada ===== */
+.login-card {
+  position: relative;
+  border-radius: 28px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.03));
+  backdrop-filter: blur(18px);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.45);
+}
+.login-card::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: 28px;
+  padding: 1px;
+  background: linear-gradient(160deg, rgba(255, 106, 61, 0.55), transparent 40%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+
+
+/* pipeline: 4 bolinhas vazadas ligadas por um tubo, loop de 4s */
+.pipe { animation: pipe-fade 4s infinite; }
+.pipe-base { fill: none; stroke: rgba(255, 255, 255, 0.22); stroke-width: 1.5; stroke-linejoin: round; }
+.pipe-on {
+  fill: none;
+  stroke: url(#pipe-grad);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: pipe-prog 4s infinite;
+}
+.pipe-ck { fill: none; stroke: #ffb23d; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; opacity: 0; }
+.pipe-k1 { animation: pipe-k1 4s infinite; }
+.pipe-k2 { animation: pipe-k2 4s infinite; }
+.pipe-k3 { animation: pipe-k3 4s infinite; }
+.pipe-k4 { animation: pipe-k4 4s infinite; }
+
+@keyframes pipe-fade { 0% { opacity: 0; } 4%, 92% { opacity: 1; } 97%, 100% { opacity: 0; } }
+@keyframes pipe-prog {
+  0%, 3% { stroke-dashoffset: 100; }
+  12%, 24% { stroke-dashoffset: 91.3; }
+  34%, 46% { stroke-dashoffset: 61.2; }
+  56%, 68% { stroke-dashoffset: 31.1; }
+  78%, 97% { stroke-dashoffset: 0; }
+  98%, 100% { stroke-dashoffset: 100; }
+}
+@keyframes pipe-k1 { 0%, 13% { opacity: 0; } 17%, 97% { opacity: 1; } 98%, 100% { opacity: 0; } }
+@keyframes pipe-k2 { 0%, 35% { opacity: 0; } 39%, 97% { opacity: 1; } 98%, 100% { opacity: 0; } }
+@keyframes pipe-k3 { 0%, 57% { opacity: 0; } 61%, 97% { opacity: 1; } 98%, 100% { opacity: 0; } }
+@keyframes pipe-k4 { 0%, 79% { opacity: 0; } 83%, 97% { opacity: 1; } 98%, 100% { opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .pipe, .pipe * { animation: none !important; }
+  .pipe-on { stroke-dashoffset: 0; }
+  .pipe-ck { opacity: 1; }
+}
