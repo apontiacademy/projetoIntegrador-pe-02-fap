@@ -1,6 +1,6 @@
-# FullFast — Plataforma de Deploy e Automação de Infraestrutura (Terabits)
+# FullFast — Plataforma de Deploy e Automação de Infraestrutura (TeraFast)
 
-> **Do repositório GitHub ao ar em minutos.** Plataforma *self-service* interna de deploy e automação DevOps (inspirada em Vercel/Render) desenvolvida pela equipe **Terabits** no Projeto Integrador da formação **FAP DevOps**.
+> **Do repositório GitHub ao ar em minutos.** Plataforma *self-service* interna de deploy e automação DevOps (inspirada em Vercel/Render) desenvolvida pela equipe **TeraFast** no Projeto Integrador da formação **FAP DevOps**.
 
 ![Status](https://img.shields.io/badge/Status-MVP%20Validado%20E2E-10B981)
 ![Java](https://img.shields.io/badge/Back--end-Java%2025%20%7C%20Spring%20Boot%204-2563EB)
