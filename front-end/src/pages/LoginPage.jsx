@@ -30,10 +30,10 @@ export default function LoginPage() {
         <div className="flex items-center justify-between rounded-full border border-gray-200/80 bg-white px-6 py-3 shadow-sm">
           <div className="flex items-center gap-2.5">
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gray-900 text-sm font-extrabold text-white">
-              T
+              F
             </span>
             <span className="text-sm font-extrabold tracking-wider text-gray-900">
-              TERABITS
+              FULLFAST
             </span>
           </div>
 
@@ -66,7 +66,7 @@ export default function LoginPage() {
           </h1>
 
           <p className="max-w-xl text-base leading-relaxed text-gray-500 sm:text-lg">
-            Plataforma interna da Terabits Software para automação de builds via GitHub Actions,
+            Plataforma para automação de builds via GitHub Actions,
             gestão de segredos criptografados e publicação imediata em containers Docker.
           </p>
 
