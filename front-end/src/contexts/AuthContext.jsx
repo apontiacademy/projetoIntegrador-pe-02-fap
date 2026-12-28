@@ -74,9 +74,9 @@ export function AuthProvider({ children }) {
     if (USE_MOCK) {
       const mockUser = {
         id: 1,
-        githubLogin: 'carlos-terabits',
+        githubLogin: 'carlos-fullfast',
         name: 'Carlos Eduardo',
-        email: 'carlos@terabitssoftware.com.br',
+        email: 'carlos@fullfast.com.br',
       };
       localStorage.setItem(TOKEN_KEY, 'mock-jwt-token');
       localStorage.setItem(USER_KEY, JSON.stringify(mockUser));
