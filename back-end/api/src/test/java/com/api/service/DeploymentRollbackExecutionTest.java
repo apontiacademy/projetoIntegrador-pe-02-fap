@@ -84,6 +84,72 @@ class DeploymentRollbackExecutionTest {
     }
 
     @Test
+    void shouldAcceptAndScheduleSelectedRestore() throws Exception {
+
+        var response = new DeploymentAcceptedResponse(
+                21L, 10L, "new-restore", "selected-image",
+                DeploymentStatus.ROLLBACK, true, "Restore registered."
+        );
+
+        when(rollbackService.restore(1L, 20L)).thenReturn(response);
+
+        mockMvc.perform(
+                post("/api/deployments/20/restore")
+                        .principal(authentication)
+        )
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.id").value(21))
+                .andExpect(jsonPath("$.imageTag").value("selected-image"))
+                .andExpect(jsonPath("$.rollback").value(true))
+                .andExpect(jsonPath("$.status").value("ROLLBACK"));
+
+        var order = inOrder(rollbackService, asyncService);
+        order.verify(rollbackService).restore(1L, 20L);
+        order.verify(asyncService).executeRollback(1L, 21L);
+        verifyNoMoreInteractions(rollbackService, asyncService);
+        verifyNoInteractions(dispatchService);
+    }
+
+    @Test
+    void shouldRejectUnauthenticatedRestore() throws Exception {
+
+        mockMvc.perform(post("/api/deployments/20/restore"))
+                .andExpect(status().isUnauthorized());
+
+        verifyNoInteractions(rollbackService, asyncService);
+    }
+
+    @Test
+    void shouldRejectUnauthorizedRestore() throws Exception {
+
+        when(rollbackService.restore(1L, 20L))
+                .thenThrow(new ResponseStatusException(
+                        HttpStatus.FORBIDDEN, "Access denied."
+                ));
+
+        mockMvc.perform(
+                post("/api/deployments/20/restore").principal(authentication)
+        ).andExpect(status().isForbidden());
+
+        verifyNoInteractions(asyncService);
+    }
+
+    @Test
+    void shouldNotScheduleRestoreOnConflict() throws Exception {
+
+        when(rollbackService.restore(1L, 20L))
+                .thenThrow(new ResponseStatusException(
+                        HttpStatus.CONFLICT, "An active deployment already exists."
+                ));
+
+        mockMvc.perform(
+                post("/api/deployments/20/restore").principal(authentication)
+        ).andExpect(status().isConflict());
+
+        verifyNoInteractions(asyncService);
+    }
+
+    @Test
     void shouldAcceptAndScheduleRollback()
             throws Exception {
 
