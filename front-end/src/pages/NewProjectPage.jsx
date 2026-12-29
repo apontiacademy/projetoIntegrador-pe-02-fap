@@ -60,7 +60,14 @@ export default function NewProjectPage() {
       });
 
       if (shouldDeploy) {
-        await applicationService.triggerDeploy(created.id);
+        try {
+          await applicationService.triggerDeploy(created.id);
+        } catch {
+          // The project was already saved; show its diagnostics instead of
+          // leaving the form open for a duplicate creation attempt.
+          navigate(`/projects/${created.id}`, { state: { deploymentWarning: true } });
+          return;
+        }
       }
       navigate(`/projects/${created.id}`);
     } catch (err) {

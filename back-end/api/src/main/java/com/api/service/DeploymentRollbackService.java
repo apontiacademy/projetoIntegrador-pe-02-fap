@@ -50,14 +50,85 @@ public class DeploymentRollbackService {
         Long deploymentId
     ) {
 
-        Deployment currentDeployment =
-            deploymentRepository.findById(deploymentId)
+        Deployment currentDeployment = findDeployment(deploymentId);
+        Application application = lockApplication(userId, currentDeployment);
+
+        Deployment previousDeployment =
+            deploymentRepository
+                .findFirstByApplicationIdAndIdLessThanAndStatusInOrderByIdDesc(
+                    application.getId(),
+                    deploymentId,
+                    SUCCESS_STATUSES
+                )
+                .orElseThrow(() ->
+                    new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "No previous successful deployment found."
+                    )
+                );
+
+        if (previousDeployment.getImageTag() == null
+            || previousDeployment.getImageTag().isBlank()) {
+
+            throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "Previous deployment has no valid image tag."
+            );
+        }
+
+        return registerRollback(
+            application,
+            previousDeployment.getImageTag(),
+            "Rollback registered. Awaiting remote execution."
+        );
+    }
+
+    @Transactional
+    public DeploymentAcceptedResponse restore(
+        Long userId,
+        Long deploymentId
+    ) {
+
+        Deployment target = findDeployment(deploymentId);
+        Application application = lockApplication(userId, target);
+
+        if (!SUCCESS_STATUSES.contains(target.getStatus())) {
+            throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "Selected deployment was not successful."
+            );
+        }
+
+        if (target.getImageTag() == null
+            || target.getImageTag().isBlank()) {
+
+            throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "Selected deployment has no valid image tag."
+            );
+        }
+
+        return registerRollback(
+            application,
+            target.getImageTag(),
+            "Restore registered. Awaiting remote execution."
+        );
+    }
+
+    private Deployment findDeployment(Long deploymentId) {
+        return deploymentRepository.findById(deploymentId)
                 .orElseThrow(() ->
                     new ResponseStatusException(
                         HttpStatus.NOT_FOUND,
                         "Deployment not found."
                     )
                 );
+    }
+
+    private Application lockApplication(
+        Long userId,
+        Deployment currentDeployment
+    ) {
 
         Application currentApplication =
             currentDeployment.getApplication();
@@ -103,28 +174,14 @@ public class DeploymentRollbackService {
             );
         }
 
-        Deployment previousDeployment =
-            deploymentRepository
-                .findFirstByApplicationIdAndIdLessThanAndStatusInOrderByIdDesc(
-                    applicationId,
-                    deploymentId,
-                    SUCCESS_STATUSES
-                )
-                .orElseThrow(() ->
-                    new ResponseStatusException(
-                        HttpStatus.CONFLICT,
-                        "No previous successful deployment found."
-                    )
-                );
+        return application;
+    }
 
-        if (previousDeployment.getImageTag() == null
-            || previousDeployment.getImageTag().isBlank()) {
-
-            throw new ResponseStatusException(
-                HttpStatus.CONFLICT,
-                "Previous deployment has no valid image tag."
-            );
-        }
+    private DeploymentAcceptedResponse registerRollback(
+        Application application,
+        String imageTag,
+        String message
+    ) {
 
         Deployment rollbackDeployment =
             new Deployment();
@@ -140,7 +197,7 @@ public class DeploymentRollbackService {
         );
 
         rollbackDeployment.setImageTag(
-            previousDeployment.getImageTag()
+            imageTag
         );
 
         rollbackDeployment.setStatus(
@@ -165,7 +222,7 @@ public class DeploymentRollbackService {
 
         return DeploymentAcceptedResponse.from(
             saved,
-            "Rollback registered. Awaiting remote execution."
+            message
         );
     }
 }

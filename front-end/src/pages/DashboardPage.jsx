@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ExternalLink,
@@ -12,6 +12,7 @@ import {
 import Navbar from '../components/Navbar';
 import StatusBadge from '../components/StatusBadge';
 import { applicationService } from '../services/api';
+import { getDeploymentDiagnostic } from '../utils/deploymentDiagnostics';
 import { startDashboardTour } from '../utils/productTour';
 
 const IN_PROGRESS = ['Em fila', 'Buildando', 'Publicando'];
@@ -21,6 +22,9 @@ export default function DashboardPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [apps, setApps] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [deployingId, setDeployingId] = useState(null);
+  const quickDeployLock = useRef(false);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('Todos');
 
@@ -28,6 +32,9 @@ export default function DashboardPage() {
     try {
       const data = await applicationService.getAll();
       setApps(data);
+      setLoadError('');
+    } catch {
+      setLoadError('Não foi possível consultar os projetos. Atualize e tente novamente.');
     } finally {
       setLoading(false);
     }
@@ -38,7 +45,12 @@ export default function DashboardPage() {
     (async () => {
       try {
         const data = await applicationService.getAll();
-        if (!cancelled) setApps(data);
+        if (!cancelled) {
+          setApps(data);
+          setLoadError('');
+        }
+      } catch {
+        if (!cancelled) setLoadError('Não foi possível consultar os projetos. Atualize e tente novamente.');
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -68,9 +80,18 @@ export default function DashboardPage() {
   }, [loading, searchParams, setSearchParams]);
 
   const handleQuickDeploy = async (id) => {
-    await applicationService.triggerDeploy(id);
-    await fetchApps();
-    navigate(`/projects/${id}`);
+    if (quickDeployLock.current) return;
+    quickDeployLock.current = true;
+    setDeployingId(id);
+    try {
+      await applicationService.triggerDeploy(id);
+      navigate(`/projects/${id}`);
+    } catch {
+      navigate(`/projects/${id}`, { state: { deploymentWarning: true } });
+    } finally {
+      quickDeployLock.current = false;
+      setDeployingId(null);
+    }
   };
 
   const filteredApps = apps.filter((app) => {
@@ -131,11 +152,16 @@ export default function DashboardPage() {
           </div>
         </div>
 
+        {loadError && (
+          <div role="alert" className="mt-6 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 dark:text-amber-200">
+            {loadError} <button type="button" onClick={fetchApps} className="font-semibold underline">Atualizar projetos</button>
+          </div>
+        )}
         {loading ? (
           <div className="mt-8 rounded-3xl border border-gray-200 bg-white p-12 text-center text-sm text-gray-500">
             Carregando aplicações...
           </div>
-        ) : apps.length === 0 ? (
+        ) : loadError && apps.length === 0 ? null : apps.length === 0 ? (
           <div className="mt-8 rounded-3xl border border-dashed border-gray-300 bg-white p-14 text-center">
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 text-blue-600">
               <FolderGit2 className="h-6 w-6" />
@@ -172,6 +198,7 @@ export default function DashboardPage() {
                   {filteredApps.map((app) => {
                     const isRunning = IN_PROGRESS.includes(app.status);
                     const appUrl = `http://localhost:${app.externalPort}`;
+                    const failure = app.status === 'Erro' ? getDeploymentDiagnostic(app.deployments?.[0]?.status === 'Erro' ? app.deployments[0] : null) : null;
 
                     return (
                       <tr key={app.id} className="transition hover:bg-gray-50/60">
@@ -195,6 +222,11 @@ export default function DashboardPage() {
 
                         <td className="px-6 py-4">
                           <StatusBadge status={app.status} />
+                          {failure && (
+                            <Link to={`/projects/${app.id}`} className="mt-2 block max-w-[220px] text-xs font-medium leading-snug text-red-700 hover:underline">
+                              {app.deploymentsLoadError ? 'Diagnóstico indisponível. Tentar consultar' : failure.title}
+                            </Link>
+                          )}
                         </td>
 
                         <td className="px-6 py-4 font-mono text-xs">
@@ -216,7 +248,7 @@ export default function DashboardPage() {
                         <td className="px-6 py-4 text-xs text-gray-500">
                           {app.lastDeployTag ? (
                             <div>
-                              <span className="font-mono font-semibold text-gray-800">
+                              <span className="break-all font-mono font-semibold text-gray-800">
                                 {app.lastDeployTag}
                               </span>
                               <div className="text-[11px] text-gray-400">{app.lastDeployAt}</div>
@@ -230,8 +262,8 @@ export default function DashboardPage() {
                           <div className="flex items-center justify-end gap-2">
                             <button
                               onClick={() => handleQuickDeploy(app.id)}
-                              disabled={isRunning}
-                              title="Fazer Deploy"
+                              disabled={isRunning || deployingId !== null || app.status === 'Erro'}
+                              title={app.status === 'Erro' ? 'Consulte o diagnóstico antes de fazer outro deploy' : 'Fazer Deploy'}
                               className="inline-flex items-center gap-1 rounded-full bg-gray-900 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-gray-800 disabled:opacity-40"
                             >
                               <Play className="h-3 w-3" />
@@ -242,7 +274,7 @@ export default function DashboardPage() {
                               className="inline-flex items-center gap-1 rounded-full border border-gray-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-gray-700 transition hover:bg-gray-100"
                             >
                               <Settings2 className="h-3.5 w-3.5" />
-                              Gerenciar
+                              {app.status === 'Erro' ? 'Ver diagnóstico' : 'Gerenciar'}
                             </Link>
                             {app.status === 'Online' && (
                               <a

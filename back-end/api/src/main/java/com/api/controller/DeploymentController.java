@@ -144,7 +144,7 @@ public class DeploymentController {
     @ApiResponse(responseCode = "409", description = "Rollback incompatível com o estado atual.")
     public ResponseEntity<DeploymentAcceptedResponse> rollback(
             Authentication authentication,
-            @Parameter(description = "Identificador do deploy cuja versão será restaurada.", example = "12")
+            @Parameter(description = "Identificador do deploy de referência para buscar uma versão anterior.", example = "12")
             @PathVariable Long deploymentId
     ) {
 
@@ -162,6 +162,33 @@ public class DeploymentController {
                 userId,
                 response.id()
         );
+
+        return ResponseEntity
+                .status(HttpStatus.ACCEPTED)
+                .body(response);
+    }
+
+    // Restore the exact successful deployment selected by the user.
+
+    @PostMapping("/deployments/{deploymentId}/restore")
+    @Operation(summary = "Restaurar versão selecionada", description = "Reutiliza a imagem de um deploy bem-sucedido selecionado, inclusive de uma aplicação parada, com execução assíncrona.")
+    @ApiResponse(responseCode = "202", description = "Restauração aceita para processamento.")
+    @ApiResponse(responseCode = "401", description = "Autenticação necessária.")
+    @ApiResponse(responseCode = "403", description = "Deploy pertence a outro usuário.")
+    @ApiResponse(responseCode = "404", description = "Deploy ou aplicação inexistente.")
+    @ApiResponse(responseCode = "409", description = "Versão incompatível ou deploy em andamento.")
+    public ResponseEntity<DeploymentAcceptedResponse> restore(
+            Authentication authentication,
+            @Parameter(description = "Identificador do deploy bem-sucedido selecionado.", example = "12")
+            @PathVariable Long deploymentId
+    ) {
+
+        Long userId = extractUserId(authentication);
+
+        DeploymentAcceptedResponse response =
+                rollbackService.restore(userId, deploymentId);
+
+        asyncService.executeRollback(userId, response.id());
 
         return ResponseEntity
                 .status(HttpStatus.ACCEPTED)
