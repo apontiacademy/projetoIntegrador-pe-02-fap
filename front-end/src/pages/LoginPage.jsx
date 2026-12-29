@@ -31,11 +31,16 @@ export default function LoginPage() {
         <div className="flex items-center justify-between rounded-full border border-gray-200/80 bg-white px-6 py-3 shadow-sm">
           <div className="flex items-center gap-2.5">
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gray-900 text-sm font-extrabold text-white">
-              T
+              F
             </span>
-            <span className="text-sm font-extrabold tracking-wider text-gray-900">
-              TERAFAST
-            </span>
+            <div className="leading-tight">
+              <span className="block text-sm font-extrabold tracking-wider text-gray-900">
+                FULLFAST
+              </span>
+              <span className="block text-[10px] font-semibold tracking-wide text-gray-400">
+                by TeraFast
+              </span>
+            </div>
           </div>
 
           <div className="hidden items-center gap-6 text-xs font-medium text-gray-500 md:flex">
@@ -61,7 +66,7 @@ export default function LoginPage() {
           </h1>
 
           <p className="max-w-xl text-base leading-relaxed text-gray-500 sm:text-lg">
-            Plataforma da <strong className="font-semibold text-gray-800">TeraFast</strong> para
+            Plataforma desenvolvida pela equipe <strong className="font-semibold text-gray-800">TeraFast</strong> para
             automação de builds via GitHub Actions, gestão de segredos criptografados e publicação
             imediata em containers Docker.
           </p>
@@ -114,7 +119,7 @@ export default function LoginPage() {
       </main>
 
       <footer className="mx-auto max-w-6xl px-4 pb-8 text-center text-xs text-gray-400">
-        <span className="font-semibold text-gray-600">TeraFast</span> · Plataforma de Deploy & Automação DevOps
+        FullFast · Desenvolvido pela equipe <span className="font-semibold text-gray-600">TeraFast</span>
       </footer>
     </div>
   );

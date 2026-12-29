@@ -113,9 +113,9 @@ const STORAGE_KEY = 'terabits_mock_apps';
 const initialMockApps = [
   {
     id: 1,
-    name: 'API Clientes TeraFast',
-    slug: 'api-clientes-terafast',
-    repoOwner: 'terafast',
+    name: 'API Clientes FullFast',
+    slug: 'api-clientes-fullfast',
+    repoOwner: 'fullfast',
     repoName: 'api-clientes',
     branch: 'main',
     workflowFile: 'deploy.yml',
@@ -173,7 +173,7 @@ export const authService = {
       await delay(300);
       if (!email || !password) throw new Error('Informe e-mail e senha.');
       const user = { id: 1, name: 'Carlos Eduardo', email };
-      const token = 'mock-jwt-terafast-2026';
+      const token = 'mock-jwt-fullfast-2026';
       localStorage.setItem('terabits_token', token);
       localStorage.setItem('terabits_user', JSON.stringify(user));
       return { token, user };
@@ -457,8 +457,8 @@ export const applicationService = {
       if (!app) throw new Error('Projeto não encontrado.');
       if (['Não publicado', 'Parada', 'Erro'].includes(app.status)) return '';
       return [
-        `[${new Date().toISOString()}] [INFO] Container ${app.slug} (${app.lastDeployTag}) iniciado na VPS TeraFast`,
-        `[${new Date().toISOString()}] [INFO] Carregando variáveis de /opt/terafast/apps/${app.slug}/.env (chmod 600)`,
+        `[${new Date().toISOString()}] [INFO] Container ${app.slug} (${app.lastDeployTag}) iniciado na VPS FullFast`,
+        `[${new Date().toISOString()}] [INFO] Carregando variáveis de /opt/fullfast/apps/${app.slug}/.env (chmod 600)`,
         `[${new Date().toISOString()}] [INFO] Escutando na porta interna ${app.internalPort} -> mapeada em localhost:${app.externalPort}`,
         `[${new Date().toISOString()}] [INFO] Healthcheck OK (200) - Exibindo últimas ${lines} linhas`,
       ].join('\n');
