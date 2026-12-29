@@ -1,11 +1,14 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Play, Plus, Save, Trash2 } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Play, Plus, Save, Trash2 } from 'lucide-react';
+import GitHubRepoPicker from '../components/GitHubRepoPicker';
 import Navbar from '../components/Navbar';
 import { applicationService } from '../services/api';
 
 export default function NewProjectPage() {
   const navigate = useNavigate();
+  const configSectionRef = useRef(null);
+
   const [name, setName] = useState('');
   const [repo, setRepo] = useState('');
   const [branch, setBranch] = useState('main');
@@ -14,6 +17,18 @@ export default function NewProjectPage() {
   const [envVars, setEnvVars] = useState([{ key: '', value: '' }]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [importedNotice, setImportedNotice] = useState('');
+
+  const handleSelectRepo = (selected) => {
+    setName(selected.name || '');
+    setRepo(selected.fullName || '');
+    setBranch(selected.branch || 'main');
+    setError('');
+    setImportedNotice(
+      `Repositório ${selected.fullName} selecionado. Confira os dados abaixo para concluir.`
+    );
+    configSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
   const addEnvRow = () => setEnvVars([...envVars, { key: '', value: '' }]);
   const removeEnvRow = (index) => setEnvVars(envVars.filter((_, i) => i !== index));
@@ -83,9 +98,26 @@ export default function NewProjectPage() {
           </div>
         )}
 
+        {importedNotice && (
+          <div className="mt-6 flex items-center gap-2 rounded-2xl border border-blue-200 bg-blue-50 px-4 py-3 text-xs font-medium text-blue-700">
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
+            <span>{importedNotice}</span>
+          </div>
+        )}
+
         <div className="mt-6 space-y-6">
-          <section className="rounded-3xl border border-gray-200/90 bg-white p-6 shadow-2xs sm:p-8">
-            <h2 className="text-base font-bold text-gray-900">1. Configuração do Repositório</h2>
+          <GitHubRepoPicker
+            selectedRepo={repo}
+            onSelectRepo={handleSelectRepo}
+          />
+
+          <section
+            ref={configSectionRef}
+            className="rounded-3xl border border-gray-200/90 bg-white p-6 shadow-2xs sm:p-8"
+          >
+            <h2 className="text-base font-bold text-gray-900">
+              2. Configuração do Repositório
+            </h2>
             <div className="mt-5 grid gap-5 sm:grid-cols-2">
               <div className="sm:col-span-2">
                 <label className="mb-1.5 block text-xs font-semibold text-gray-700">
@@ -159,7 +191,7 @@ export default function NewProjectPage() {
             <div className="flex items-center justify-between">
               <div>
                 <h2 className="text-base font-bold text-gray-900">
-                  2. Variáveis de Ambiente Iniciais (Opcional)
+                  3. Variáveis de Ambiente Iniciais (Opcional)
                 </h2>
                 <p className="mt-0.5 text-xs text-gray-500">
                   Salvas criptografadas com AES-256-GCM e injetadas via SFTP (.env chmod 600).

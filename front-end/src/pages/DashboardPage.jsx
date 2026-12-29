@@ -34,7 +34,18 @@ export default function DashboardPage() {
   };
 
   useEffect(() => {
-    fetchApps();
+    let cancelled = false;
+    (async () => {
+      try {
+        const data = await applicationService.getAll();
+        if (!cancelled) setApps(data);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
@@ -104,7 +115,7 @@ export default function DashboardPage() {
           </div>
 
           <div className="flex flex-wrap gap-1.5">
-            {['Todos', 'Online', 'Em andamento', 'Erro'].map((tab) => (
+            {['Todos', 'Online', 'Parada', 'Em andamento', 'Erro'].map((tab) => (
               <button
                 key={tab}
                 onClick={() => setStatusFilter(tab)}

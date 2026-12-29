@@ -1,7 +1,8 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { CircleHelp, LogOut, Plus, Server } from 'lucide-react';
-import { useAuth } from '../contexts/AuthContext';
+import { useAuth } from '../contexts/useAuth';
 import { startDashboardTour } from '../utils/productTour';
+import ThemeToggle from './ThemeToggle';
 
 export default function Navbar() {
   const { user, logout } = useAuth();
@@ -29,9 +30,14 @@ export default function Navbar() {
           <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gray-900 text-sm font-extrabold text-white">
             F
           </span>
-          <span className="text-sm font-extrabold tracking-wider text-gray-900">
-            FULLFAST
-          </span>
+          <div className="leading-tight">
+            <span className="block text-sm font-extrabold tracking-wider text-gray-900">
+              FULLFAST
+            </span>
+            <span className="block text-[10px] font-semibold tracking-wide text-gray-400">
+              by TeraFast
+            </span>
+          </div>
           <span className="hidden rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-semibold text-blue-600 sm:inline-block">
             DEPLOY CLOUD
           </span>
@@ -77,6 +83,7 @@ export default function Navbar() {
             <Plus className="h-3.5 w-3.5" />
             Novo Projeto
           </Link>
+          <ThemeToggle />
           <button
             type="button"
             onClick={handleStartTour}

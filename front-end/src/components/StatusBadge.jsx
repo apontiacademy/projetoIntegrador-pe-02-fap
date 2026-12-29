@@ -5,6 +5,7 @@ export default function StatusBadge({ status }) {
     Buildando: 'bg-blue-50 text-blue-700 border-blue-200',
     Publicando: 'bg-indigo-50 text-indigo-700 border-indigo-200',
     Erro: 'bg-red-50 text-red-700 border-red-200',
+    Parada: 'bg-slate-100 text-slate-700 border-slate-300',
     'Não publicado': 'bg-gray-100 text-gray-600 border-gray-200',
   };
 
@@ -14,6 +15,7 @@ export default function StatusBadge({ status }) {
     Buildando: 'bg-blue-600 animate-pulse',
     Publicando: 'bg-indigo-600 animate-pulse',
     Erro: 'bg-red-500',
+    Parada: 'bg-slate-500',
     'Não publicado': 'bg-gray-400',
   };
 
