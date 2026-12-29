@@ -127,7 +127,7 @@ export default function NewProjectPage() {
                   type="text"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="Ex: API Pagamentos FullFast"
+                  placeholder="Ex: API Pagamentos TeraFast"
                   className="w-full rounded-xl border border-gray-200 bg-gray-50/50 px-4 py-2.5 text-sm outline-none focus:border-blue-600 focus:bg-white"
                 />
               </div>
@@ -140,7 +140,7 @@ export default function NewProjectPage() {
                   type="text"
                   value={repo}
                   onChange={(e) => setRepo(e.target.value)}
-                  placeholder="fullfast/minha-api"
+                  placeholder="terafast/minha-api"
                   className="w-full rounded-xl border border-gray-200 bg-gray-50/50 px-4 py-2.5 font-mono text-sm outline-none focus:border-blue-600 focus:bg-white"
                 />
               </div>
