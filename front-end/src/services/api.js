@@ -23,7 +23,7 @@ const APP_STATUS_MAP = {
 function formatDate(iso) {
   if (!iso) return null;
   const dt = new Date(iso);
-  return Number.isNaN(dt.getTime()) ? String(iso) : dt.toLocaleString('pt-BR').slice(0, 16);
+  return Number.isNaN(dt.getTime()) ? String(iso) : dt.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
 }
 
 function normalizeDeployment(d, isLatestOnline) {
@@ -31,10 +31,12 @@ function normalizeDeployment(d, isLatestOnline) {
   let status = d.status || 'Em andamento';
   if (raw === 'SUCCEEDED' || raw === 'SUCCESS') {
     status = isLatestOnline ? 'Online' : 'Concluído';
-  } else if (raw === 'RUNNING' || raw === 'PENDING' || raw === 'QUEUED') {
+  } else if (raw === 'RUNNING' || raw === 'PENDING' || raw === 'QUEUED' || raw === 'ROLLBACK') {
     status = 'Em andamento';
   } else if (raw === 'FAILED' || raw === 'ERROR') {
     status = 'Erro';
+  } else if (raw === 'CANCELLED') {
+    status = 'Cancelado';
   }
   return {
     ...d,
@@ -45,7 +47,7 @@ function normalizeDeployment(d, isLatestOnline) {
   };
 }
 
-function normalizeApp(app, envVariables = [], deployments = []) {
+function normalizeApp(app, envVariables = [], deployments = [], collectionErrors = {}) {
   const [splitOwner = '', splitName = ''] = String(app.repoFullName || '').split('/');
   const mapped = APP_STATUS_MAP[String(app.status || '').toUpperCase()] || {
     label: app.status || 'Não publicado',
@@ -70,7 +72,19 @@ function normalizeApp(app, envVariables = [], deployments = []) {
     lastDeployAt: app.lastDeployAt || latest?.finishedAt || latest?.startedAt || null,
     envVariables: Array.isArray(envVariables) ? envVariables : [],
     deployments: normalizedDeploys,
+    ...collectionErrors,
   };
+}
+
+// Preserve the difference between a successful empty collection and an unavailable one.
+async function readCollection(path) {
+  try {
+    const { data } = await api.get(path, { timeout: 15000 });
+    if (!Array.isArray(data)) throw new Error('Resposta de coleção inválida.');
+    return { data, failed: false };
+  } catch {
+    return { data: [], failed: true };
+  }
 }
 
 api.interceptors.request.use((config) => {
@@ -177,8 +191,15 @@ export const applicationService = {
       await delay(200);
       return loadMockApps();
     }
-    const { data } = await api.get('/applications');
-    return Array.isArray(data) ? data.map((app) => normalizeApp(app)) : [];
+    const { data } = await api.get('/applications', { timeout: 15000 });
+    if (!Array.isArray(data)) throw new Error('Resposta de projetos inválida.');
+    // ApplicationResponse does not contain deployment metadata. Fetch history
+    // only for failed projects to surface the diagnostic in the error filter.
+    return Promise.all(data.map(async (app) => {
+      if (!['FAILED', 'ERROR'].includes(String(app.status).toUpperCase())) return normalizeApp(app);
+      const history = await readCollection(`/applications/${app.id}/deployments`);
+      return normalizeApp(app, [], history.data, { deploymentsLoadError: history.failed });
+    }));
   },
 
   async getById(id) {
@@ -189,11 +210,14 @@ export const applicationService = {
       return app;
     }
     const [appRes, envRes, depRes] = await Promise.all([
-      api.get(`/applications/${id}`),
-      api.get(`/applications/${id}/env`).catch(() => ({ data: [] })),
-      api.get(`/applications/${id}/deployments`).catch(() => ({ data: [] })),
+      api.get(`/applications/${id}`, { timeout: 15000 }),
+      readCollection(`/applications/${id}/env`),
+      readCollection(`/applications/${id}/deployments`),
     ]);
-    return normalizeApp(appRes.data, envRes.data, depRes.data);
+    return normalizeApp(appRes.data, envRes.data, depRes.data, {
+      envLoadError: envRes.failed,
+      deploymentsLoadError: depRes.failed,
+    });
   },
 
   async create(payload) {
@@ -264,24 +288,6 @@ export const applicationService = {
     await api.delete(`/applications/${id}`);
   },
 
-  async stop(id) {
-    if (USE_MOCK) {
-      await delay(250);
-      const apps = loadMockApps();
-      const idx = apps.findIndex((a) => a.id === Number(id));
-      if (idx === -1) throw new Error('Projeto não encontrado');
-      apps[idx].status = 'Parada';
-      apps[idx].currentStep = 0;
-      apps[idx].deployments.forEach((d) => {
-        if (d.status === 'Online') d.status = 'Concluído';
-      });
-      saveMockApps(apps);
-      return apps[idx];
-    }
-    await api.post(`/applications/${id}/stop`);
-    return this.getById(id);
-  },
-
   async triggerDeploy(id) {
     if (USE_MOCK) {
       await delay(250);
@@ -291,7 +297,7 @@ export const applicationService = {
 
       const deployNum = (apps[idx].deployments[0]?.id || 0) + 1;
       const imageTag = `deploy-${deployNum}`;
-      const now = new Date().toLocaleString('pt-BR').slice(0, 16);
+      const now = formatDate(new Date());
 
       apps[idx].status = 'Em fila';
       apps[idx].currentStep = 1;
@@ -328,7 +334,7 @@ export const applicationService = {
               if (i > 0 && d.status === 'Online') d.status = 'Concluído';
             });
             target.deployments[0].status = 'Online';
-            target.deployments[0].finishedAt = new Date().toLocaleString('pt-BR').slice(0, 16);
+            target.deployments[0].finishedAt = formatDate(new Date());
           }
           saveMockApps(current);
         }, ms);
@@ -338,6 +344,27 @@ export const applicationService = {
     }
     await api.post(`/applications/${id}/deploy`);
     return this.getById(id);
+  },
+
+  async stop(id) {
+    if (USE_MOCK) {
+      await delay(250);
+      const apps = loadMockApps();
+      const app = apps.find((a) => a.id === Number(id));
+      if (!app) throw new Error('Projeto não encontrado');
+      if (app.status !== 'Online') {
+        throw new Error('A aplicação precisa estar online para ser parada.');
+      }
+      app.status = 'Parada';
+      app.currentStep = 0;
+      app.deployments = app.deployments.map((d) =>
+        d.status === 'Online' ? { ...d, status: 'Concluído' } : d
+      );
+      saveMockApps(apps);
+      return app;
+    }
+    const { data } = await api.post(`/applications/${id}/stop`);
+    return normalizeApp(data);
   },
 
   async addEnv(appId, key, value) {
@@ -381,7 +408,7 @@ export const applicationService = {
       const app = apps.find((a) => a.id === Number(appId));
       const targetDeploy = app.deployments.find((d) => d.id === deployId);
       const nextId = (app.deployments[0]?.id || 0) + 1;
-      const now = new Date().toLocaleString('pt-BR').slice(0, 16);
+      const now = formatDate(new Date());
 
       app.deployments.forEach((d) => {
         if (d.status === 'Online') d.status = 'Concluído';
@@ -406,16 +433,29 @@ export const applicationService = {
     return this.getById(appId);
   },
 
+  async restore(appId, deployId) {
+    if (USE_MOCK) {
+      const app = loadMockApps().find((a) => a.id === Number(appId));
+      const target = app?.deployments.find((d) => d.id === deployId);
+      if (!target || !['Online', 'Concluído'].includes(target.status) || !target.imageTag?.trim()) {
+        throw new Error('Versão indisponível para restauração.');
+      }
+      if (app.deployments.some((d) => d.status === 'Em andamento')) {
+        throw new Error('Já existe um deploy em andamento.');
+      }
+      // The original mock rollback already restores the selected image.
+      return this.rollback(appId, deployId);
+    }
+    await api.post(`/deployments/${deployId}/restore`);
+    return this.getById(appId);
+  },
+
   async getLogs(appId, lines = 100) {
     if (USE_MOCK) {
       await delay(200);
       const app = loadMockApps().find((a) => a.id === Number(appId));
-      if (!app || app.status === 'Não publicado') {
-        return 'Nenhum container ativo encontrado na VPS simulada. Realize o primeiro deploy para visualizar os logs.';
-      }
-      if (app.status === 'Parada') {
-        return 'Aplicação parada. Faça um novo deploy para iniciar o container novamente.';
-      }
+      if (!app) throw new Error('Projeto não encontrado.');
+      if (['Não publicado', 'Parada', 'Erro'].includes(app.status)) return '';
       return [
         `[${new Date().toISOString()}] [INFO] Container ${app.slug} (${app.lastDeployTag}) iniciado na VPS TeraFast`,
         `[${new Date().toISOString()}] [INFO] Carregando variáveis de /opt/terafast/apps/${app.slug}/.env (chmod 600)`,
@@ -423,7 +463,11 @@ export const applicationService = {
         `[${new Date().toISOString()}] [INFO] Healthcheck OK (200) - Exibindo últimas ${lines} linhas`,
       ].join('\n');
     }
-    const { data } = await api.get(`/applications/${appId}/logs`, { params: { lines } });
+    const { data } = await api.get(`/applications/${appId}/logs`, {
+      params: { lines },
+      timeout: 20000,
+    });
+    if (typeof data?.logs !== 'string') throw new Error('Resposta de logs inválida.');
     return data.logs;
   },
 };

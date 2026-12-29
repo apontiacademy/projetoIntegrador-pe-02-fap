@@ -14,6 +14,8 @@ import com.api.integration.ssh.SftpClient;
 
 import com.api.exception.ExternalIntegrationException;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -23,6 +25,8 @@ import java.util.Locale;
 
 @Service
 public class DeploymentExecutionService {
+
+    private static final Logger log = LoggerFactory.getLogger(DeploymentExecutionService.class);
 
     private final DeploymentRepository deploymentRepository;
     private final EnvVariableRepository envVariableRepository;
@@ -62,6 +66,8 @@ public class DeploymentExecutionService {
             return;
         }
 
+        // Fixed, safe phase messages: never persist exception text, SSH output or secrets.
+        String failureMessage = "Remote deployment preparation failed.";
         try {
 
             String image = buildImageReference(data);
@@ -70,17 +76,18 @@ public class DeploymentExecutionService {
                     data.variables()
             );
 
+            failureMessage = "Remote image pull failed.";
             dockerClient.pullImage(image);
-
+            failureMessage = "Remote environment preparation failed.";
             sftpClient.uploadEnvFile(
                     data.slug(),
                     envContent
             );
 
+            failureMessage = "Remote container replacement failed.";
             dockerClient.stopContainer(data.slug());
-
             dockerClient.removeContainer(data.slug());
-
+            failureMessage = "Remote container startup failed.";
             dockerClient.runContainer(
                     data.slug(),
                     image,
@@ -88,8 +95,9 @@ public class DeploymentExecutionService {
                     data.externalPort()
             );
 
+            failureMessage = "Remote container validation failed.";
             validateContainer(data.slug());
-
+            failureMessage = "Remote deployment execution failed.";
             markSucceeded(userId, deploymentId);
 
         } catch (InterruptedException exception) {
@@ -104,10 +112,19 @@ public class DeploymentExecutionService {
 
         } catch (RuntimeException exception) {
 
+            // The SSH client uses this fixed message when host verification or authentication fails.
+            // Do not forward arbitrary integration exception messages to the user.
+            if (exception instanceof ExternalIntegrationException
+                    && "Could not establish a secure SSH connection.".equals(exception.getMessage())) {
+                failureMessage = "Secure SSH connection failed.";
+            }
+
+            log.warn("Remote deployment {} failed: {} ({})",
+                    deploymentId, failureMessage, exception.getClass().getSimpleName());
             markFailed(
                     userId,
                     deploymentId,
-                    "Remote deployment execution failed."
+                    failureMessage
             );
         }
     }
