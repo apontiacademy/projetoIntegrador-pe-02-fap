@@ -14,6 +14,7 @@ import {
   RefreshCw,
   RotateCcw,
   Settings,
+  Square,
   Terminal,
   Trash2,
 } from 'lucide-react';
@@ -54,6 +55,7 @@ export default function ProjectDetailsPage() {
 
   const [editBranch, setEditBranch] = useState('');
   const [editPort, setEditPort] = useState('');
+  const [stopping, setStopping] = useState(false);
 
   const [modal, setModal] = useState({
     open: false,
@@ -115,10 +117,39 @@ export default function ProjectDetailsPage() {
   }, [activeTab, id, logLines]);
 
   const handleDeploy = async () => {
-    await applicationService.triggerDeploy(id);
-    await loadApp();
-    setActiveTab('overview');
-    toast.success('Deploy iniciado com sucesso!');
+    try {
+      await applicationService.triggerDeploy(id);
+      await loadApp();
+      setActiveTab('overview');
+      toast.success('Deploy iniciado com sucesso!');
+    } catch (err) {
+      toast.error(err.response?.data?.message || err.message || 'Erro ao iniciar deploy.');
+    }
+  };
+
+  const handleStopApplication = () => {
+    setModal({
+      open: true,
+      title: 'Parar aplicação',
+      message: `Deseja parar o container de "${app.name}"? A configuração e as variáveis de ambiente serão mantidas.`,
+      variant: 'danger',
+      onConfirm: async () => {
+        setStopping(true);
+        try {
+          await applicationService.stop(id);
+          await loadApp();
+          setModal((m) => ({ ...m, open: false }));
+          toast.info('Aplicação parada com sucesso.');
+        } catch (err) {
+          setModal((m) => ({ ...m, open: false }));
+          toast.error(
+            err.response?.data?.message || err.message || 'Não foi possível parar a aplicação.'
+          );
+        } finally {
+          setStopping(false);
+        }
+      },
+    });
   };
 
   const handleAddEnv = async (e) => {
@@ -258,15 +289,32 @@ export default function ProjectDetailsPage() {
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={handleDeploy}
-            disabled={isRunning}
-            className="inline-flex items-center justify-center gap-2 rounded-full bg-gray-900 px-6 py-3 text-sm font-semibold text-white transition hover:bg-gray-800 disabled:opacity-45"
-          >
-            <Play className="h-4 w-4" />
-            {isRunning ? 'Deploy em andamento...' : 'Fazer Deploy'}
-          </button>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={handleStopApplication}
+              disabled={isRunning || stopping || app.status !== 'Online'}
+              title={
+                app.status !== 'Online'
+                  ? 'Disponível apenas quando a aplicação está Online'
+                  : 'Parar container sem excluir o projeto'
+              }
+              className="inline-flex items-center justify-center gap-2 rounded-full border border-red-200 bg-white px-5 py-3 text-sm font-semibold text-red-700 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <Square className="h-3.5 w-3.5 fill-current" />
+              {stopping ? 'Parando...' : 'Parar Aplicação'}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleDeploy}
+              disabled={isRunning || stopping}
+              className="inline-flex items-center justify-center gap-2 rounded-full bg-gray-900 px-6 py-3 text-sm font-semibold text-white transition hover:bg-gray-800 disabled:opacity-45"
+            >
+              <Play className="h-4 w-4" />
+              {isRunning ? 'Deploy em andamento...' : 'Fazer Deploy'}
+            </button>
+          </div>
         </div>
 
         <div className="mt-6 flex gap-2 overflow-x-auto border-b border-gray-200 pb-px">

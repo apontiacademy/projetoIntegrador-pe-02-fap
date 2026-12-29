@@ -15,6 +15,7 @@ const APP_STATUS_MAP = {
   RUNNING: { label: 'Buildando', step: 2 },
   DEPLOYING: { label: 'Publicando', step: 4 },
   ONLINE: { label: 'Online', step: 5 },
+  STOPPED: { label: 'Parada', step: 0 },
   FAILED: { label: 'Erro', step: 0 },
   ERROR: { label: 'Erro', step: 0 },
 };
@@ -263,6 +264,24 @@ export const applicationService = {
     await api.delete(`/applications/${id}`);
   },
 
+  async stop(id) {
+    if (USE_MOCK) {
+      await delay(250);
+      const apps = loadMockApps();
+      const idx = apps.findIndex((a) => a.id === Number(id));
+      if (idx === -1) throw new Error('Projeto não encontrado');
+      apps[idx].status = 'Parada';
+      apps[idx].currentStep = 0;
+      apps[idx].deployments.forEach((d) => {
+        if (d.status === 'Online') d.status = 'Concluído';
+      });
+      saveMockApps(apps);
+      return apps[idx];
+    }
+    await api.post(`/applications/${id}/stop`);
+    return this.getById(id);
+  },
+
   async triggerDeploy(id) {
     if (USE_MOCK) {
       await delay(250);
@@ -393,6 +412,9 @@ export const applicationService = {
       const app = loadMockApps().find((a) => a.id === Number(appId));
       if (!app || app.status === 'Não publicado') {
         return 'Nenhum container ativo encontrado na VPS simulada. Realize o primeiro deploy para visualizar os logs.';
+      }
+      if (app.status === 'Parada') {
+        return 'Aplicação parada. Faça um novo deploy para iniciar o container novamente.';
       }
       return [
         `[${new Date().toISOString()}] [INFO] Container ${app.slug} (${app.lastDeployTag}) iniciado na VPS FullFast`,

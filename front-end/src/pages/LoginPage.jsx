@@ -42,14 +42,6 @@ export default function LoginPage() {
             <span>GitHub Actions + GHCR</span>
             <span>VPS Simulada</span>
           </div>
-
-          <a
-            href="#login-card"
-            className="inline-flex items-center gap-1.5 rounded-full bg-gray-900 px-4 py-2 text-xs font-semibold text-white transition hover:bg-gray-800"
-          >
-            Acesso Equipe
-            <ArrowUpRight className="h-3.5 w-3.5" />
-          </a>
         </div>
       </header>
 

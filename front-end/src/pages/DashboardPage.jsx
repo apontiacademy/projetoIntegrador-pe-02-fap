@@ -104,7 +104,7 @@ export default function DashboardPage() {
           </div>
 
           <div className="flex flex-wrap gap-1.5">
-            {['Todos', 'Online', 'Em andamento', 'Erro'].map((tab) => (
+            {['Todos', 'Online', 'Parada', 'Em andamento', 'Erro'].map((tab) => (
               <button
                 key={tab}
                 onClick={() => setStatusFilter(tab)}
