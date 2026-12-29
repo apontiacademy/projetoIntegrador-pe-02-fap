@@ -34,7 +34,18 @@ export default function DashboardPage() {
   };
 
   useEffect(() => {
-    fetchApps();
+    let cancelled = false;
+    (async () => {
+      try {
+        const data = await applicationService.getAll();
+        if (!cancelled) setApps(data);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {

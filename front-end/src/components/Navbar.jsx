@@ -1,6 +1,6 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { CircleHelp, LogOut, Plus, Server } from 'lucide-react';
-import { useAuth } from '../contexts/AuthContext';
+import { useAuth } from '../contexts/useAuth';
 import { startDashboardTour } from '../utils/productTour';
 import ThemeToggle from './ThemeToggle';
 
