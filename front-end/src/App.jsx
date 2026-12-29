@@ -1,5 +1,6 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
-import { AuthProvider, useAuth } from './contexts/AuthContext';
+import { AuthProvider } from './contexts/AuthContext';
+import { useAuth } from './contexts/useAuth';
 import ToastProvider from './contexts/ToastProvider';
 import ToastContainer from './components/ToastContainer';
 import LoginPage from './pages/LoginPage';

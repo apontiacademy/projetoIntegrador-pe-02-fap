@@ -105,6 +105,20 @@ public class ApplicationController {
         return ResponseEntity.noContent().build();
     }
 
+    @PostMapping("/{id}/stop")
+    @Operation(summary = "Parar aplicação", description = "Para o container da aplicação sem excluir sua configuração.")
+    @ApiResponse(responseCode = "200", description = "Aplicação parada.")
+    @ApiResponse(responseCode = "409", description = "Existe um deploy em andamento.")
+    @ApiResponse(responseCode = "404", description = "Aplicação inexistente ou sem acesso.")
+    public ResponseEntity<ApplicationResponse> stopApplication(
+            Authentication authentication,
+            @Parameter(description = "Identificador da aplicação.", example = "1")
+            @PathVariable Long id
+    ) {
+        Long userId = extractUserId(authentication);
+        return ResponseEntity.ok(applicationService.stopApplication(userId, id));
+    }
+
     private Long extractUserId(Authentication authentication) {
         if (authentication == null || authentication.getPrincipal() == null) {
             throw new IllegalStateException("Missing authenticated principal");
