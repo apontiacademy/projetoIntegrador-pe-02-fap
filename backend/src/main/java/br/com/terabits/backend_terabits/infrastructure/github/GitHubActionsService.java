@@ -75,6 +75,15 @@ public class GitHubActionsService {
         log.info("Workflow '{}' disparado em {}/{} na ref '{}'", workflowFile, repoOwner, repoName, gitRef);
     }
 
+    public void cancelWorkflowRun(String token, String repoOwner, String repoName, long runId) {
+        restClient.post()
+            .uri("/repos/{owner}/{repo}/actions/runs/{runId}/cancel", repoOwner, repoName, runId)
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+            .retrieve()
+            .toBodilessEntity();
+        log.info("Cancelamento pedido para a execução {} em {}/{}", runId, repoOwner, repoName);
+    }
+
     public boolean isValidWebhookSignature(String payload, String signatureHeader) {
         if (signatureHeader == null || !signatureHeader.startsWith("sha256=")) {
             return false;

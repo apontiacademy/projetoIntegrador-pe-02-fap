@@ -9,6 +9,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.OffsetDateTime;
 import java.util.Map;
 
 @RestController
@@ -52,12 +53,16 @@ public class GitHubWebhookController {
             String headSha = workflowRun.path("head_sha").asText(null);
             String conclusion = workflowRun.path("conclusion").asText(null);
 
+            String created = workflowRun.path("created_at").asText(null);
+            OffsetDateTime createdAt = created == null ? null : OffsetDateTime.parse(created);
+
             JsonNode repo = root.path("repository");
             String repoOwner = repo.path("owner").path("login").asText();
             String repoName = repo.path("name").asText();
 
             deploymentService.handleGitHubWorkflowEvent(
-                action, runId, headBranch, headSha, conclusion, repoOwner, repoName
+                action, runId, headBranch, headSha, conclusion, repoOwner, repoName,
+                workflowRun.path("display_title").asText(null), createdAt
             );
 
             return ResponseEntity.ok(Map.of("processed", true));

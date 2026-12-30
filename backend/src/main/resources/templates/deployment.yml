@@ -1,4 +1,5 @@
 name: Terabits CI/CD Pipeline
+run-name: Terabits deploy ${{ inputs.deployment_id }}
 
 on:
   workflow_dispatch:

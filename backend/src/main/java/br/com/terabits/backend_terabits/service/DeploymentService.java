@@ -12,19 +12,34 @@ import br.com.terabits.backend_terabits.infrastructure.github.GitHubSetupService
 import br.com.terabits.backend_terabits.infrastructure.github.PublicUrlProvider;
 import br.com.terabits.backend_terabits.infrastructure.vps.VpsSshService;
 import br.com.terabits.backend_terabits.security.InputSanitizer;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.Duration;
 import java.time.OffsetDateTime;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 @Service
 public class DeploymentService {
+
+    private static final Logger log = LoggerFactory.getLogger(DeploymentService.class);
+
+    // O run-name do modelo de workflow carrega o ID do deploy.
+    private static final Pattern RUN_TITLE = Pattern.compile("Terabits deploy ([0-9a-fA-F-]{36})");
+    // Folga para a diferença entre o relógio do servidor e o do GitHub.
+    private static final Duration CLOCK_SKEW = Duration.ofMinutes(1);
+    // Tempo máximo entre registrar o deploy e o GitHub criar a execução.
+    private static final Duration DISPATCH_WINDOW = Duration.ofMinutes(2);
 
     private final DeploymentRepository deploymentRepository;
     private final ApplicationRepository applicationRepository;
@@ -78,7 +93,7 @@ public class DeploymentService {
     @Transactional
     public DeploymentResponse triggerDeploy(UUID appId, UUID userId, String customRef) {
         Application app = applicationService.findOwnedOrThrow(appId, userId);
-        failStaleDeploys(app);
+        failStaleDeploys(app, userId);
         requireNoActiveDeploy(app);
 
         User user = userRepository.findById(userId)
@@ -145,11 +160,12 @@ public class DeploymentService {
     }
 
     // Sem resposta do GitHub em 30 minutos, o deploy é considerado perdido.
-    private void failStaleDeploys(Application app) {
+    private void failStaleDeploys(Application app, UUID userId) {
         OffsetDateTime limit = OffsetDateTime.now().minusMinutes(30);
         deploymentRepository.findByApplicationIdOrderByStartedAtDesc(app.getId()).stream()
             .filter(d -> ACTIVE.contains(d.getStatus()) && d.getStartedAt().isBefore(limit))
             .forEach(d -> {
+                cancelRun(app, userId, d);
                 d.setStatus(DeployStatus.ERROR);
                 d.setErrorMessage("Sem retorno do GitHub em 30 minutos.");
                 d.setFinishedAt(OffsetDateTime.now());
@@ -157,11 +173,27 @@ public class DeploymentService {
             });
     }
 
+    // Melhor esforço: falhar ao cancelar não impede o restante da operação.
+    private void cancelRun(Application app, UUID userId, Deployment deployment) {
+        if (deployment.getGithubRunId() == null) {
+            return;
+        }
+        try {
+            gitHubActionsService.cancelWorkflowRun(tokenService.tokenOf(userId),
+                app.getRepoOwner(), app.getRepoName(), deployment.getGithubRunId());
+        } catch (RuntimeException e) {
+            log.warn("Não foi possível cancelar a execução {}: {}", deployment.getGithubRunId(), e.getMessage());
+        }
+    }
+
     @Transactional
     public void deleteApplication(UUID appId, UUID userId) {
         Application app = applicationService.findOwnedOrThrow(appId, userId);
-        failStaleDeploys(app);
-        requireNoActiveDeploy(app);
+        // Excluir não é bloqueado por deploy em andamento: um deploy preso (túnel fora do ar,
+        // por exemplo) impediria a exclusão por até 30 minutos.
+        deploymentRepository.findByApplicationIdOrderByStartedAtDesc(app.getId()).stream()
+            .filter(d -> ACTIVE.contains(d.getStatus()))
+            .forEach(d -> cancelRun(app, userId, d));
         vpsSshService.removeApplication(app.getSlug());
         deploymentRepository.deleteAll(deploymentRepository.findByApplicationIdOrderByStartedAtDesc(app.getId()));
         deploymentRepository.flush();
@@ -209,7 +241,9 @@ public class DeploymentService {
         String headSha,
         String conclusion,
         String repoOwner,
-        String repoName
+        String repoName,
+        String runTitle,
+        OffsetDateTime runCreatedAt
     ) {
         Deployment deployment = deploymentRepository.findByGithubRunId(runId).orElse(null);
 
@@ -218,28 +252,27 @@ public class DeploymentService {
                 .filter(a -> a.getRepoOwner().equalsIgnoreCase(repoOwner) && a.getRepoName().equalsIgnoreCase(repoName))
                 .toList();
 
-            if (apps.isEmpty()) {
+            deployment = findDeploymentForRun(apps, headBranch, runTitle, runCreatedAt);
+            if (deployment == null) {
                 return;
             }
-
-            // Mais de um projeto pode usar o mesmo repositório: vale o que está esperando na fila.
-            deployment = apps.stream()
-                .flatMap(a -> deploymentRepository.findByApplicationIdOrderByStartedAtDesc(a.getId()).stream())
-                .filter(d -> d.getGithubRunId() == null && d.getStatus() == DeployStatus.QUEUED)
-                .findFirst()
-                .orElseGet(() -> {
-                    Deployment created = new Deployment();
-                    created.setApplication(apps.get(0));
-                    created.setGitRef(headBranch != null ? headBranch : apps.get(0).getBranch());
-                    return created;
-                });
-
             deployment.setGithubRunId(runId);
+        }
+
+        // Deploy encerrado não volta: um evento atrasado não pode publicar a imagem.
+        if (!ACTIVE.contains(deployment.getStatus())) {
+            return;
         }
 
         Application app = deployment.getApplication();
 
-        if ("requested".equalsIgnoreCase(action) || "in_progress".equalsIgnoreCase(action)) {
+        // "requested" só informa que a execução foi criada: ela continua na fila.
+        if ("requested".equalsIgnoreCase(action)) {
+            deploymentRepository.save(deployment);
+            return;
+        }
+
+        if ("in_progress".equalsIgnoreCase(action)) {
             deployment.setStatus(DeployStatus.BUILDING);
             deploymentRepository.save(deployment);
             return;
@@ -268,6 +301,61 @@ public class DeploymentService {
             publishToVpsAndPromote(app, deployment, imageTag);
             deploymentRepository.save(deployment);
         }
+    }
+
+    /** Deploy a que pertence uma execução ainda desconhecida; nulo = ignorar o evento. */
+    private Deployment findDeploymentForRun(List<Application> apps, String headBranch,
+                                            String runTitle, OffsetDateTime runCreatedAt) {
+        Matcher title = RUN_TITLE.matcher(runTitle == null ? "" : runTitle);
+        if (title.find()) {
+            UUID id = UUID.fromString(title.group(1));
+            return apps.stream()
+                .flatMap(a -> deploymentRepository.findByApplicationIdOrderByStartedAtDesc(a.getId()).stream())
+                .filter(d -> id.equals(d.getId()) && d.getGithubRunId() == null)
+                .findFirst()
+                .orElse(null);
+        }
+
+        // Workflow antigo, sem o ID no título: decide pelo horário da execução.
+        // Execução anterior ao projeto é de um projeto já excluído.
+        List<Application> eligible = apps.stream()
+            .filter(a -> runCreatedAt == null || a.getCreatedAt() == null
+                || !runCreatedAt.isBefore(a.getCreatedAt().minus(CLOCK_SKEW)))
+            .toList();
+        if (eligible.isEmpty()) {
+            return null;
+        }
+
+        List<Deployment> deployments = eligible.stream()
+            .flatMap(a -> deploymentRepository.findByApplicationIdOrderByStartedAtDesc(a.getId()).stream())
+            .toList();
+        var unlinked = deployments.stream().filter(d -> d.getGithubRunId() == null && !d.isRollback());
+
+        if (runCreatedAt == null) {
+            var queued = unlinked.filter(d -> d.getStatus() == DeployStatus.QUEUED).findFirst();
+            if (queued.isPresent()) {
+                return queued.get();
+            }
+        } else {
+            var closest = unlinked
+                .filter(d -> !runCreatedAt.isBefore(d.getStartedAt().minus(CLOCK_SKEW))
+                    && !runCreatedAt.isAfter(d.getStartedAt().plus(DISPATCH_WINDOW)))
+                .min(Comparator.comparing(d -> Duration.between(d.getStartedAt(), runCreatedAt).abs()));
+            if (closest.isPresent()) {
+                return closest.get();
+            }
+            // Mais antiga que um deploy já pedido: é sobra de outra tentativa.
+            if (deployments.stream().anyMatch(d -> d.getStartedAt().isAfter(runCreatedAt))) {
+                return null;
+            }
+        }
+
+        // Execução disparada fora do Terabits.
+        Application app = eligible.get(0);
+        Deployment created = new Deployment();
+        created.setApplication(app);
+        created.setGitRef(headBranch != null ? headBranch : app.getBranch());
+        return created;
     }
 
     @Transactional(readOnly = true)
