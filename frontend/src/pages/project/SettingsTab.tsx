@@ -6,7 +6,7 @@ import { errorMessage } from '../../utils'
 import { useProject } from './useProject'
 
 export default function SettingsTab() {
-  const { app, status, reload } = useProject()
+  const { app, reload } = useProject()
   const navigate = useNavigate()
   const [name, setName] = useState(app.name)
   const [branch, setBranch] = useState(app.branch)
@@ -77,7 +77,7 @@ export default function SettingsTab() {
         </p>
         <button
           className={btnDanger}
-          disabled={busy || status === 'QUEUED' || status === 'BUILDING' || status === 'PUBLISHING'}
+          disabled={busy}
           onClick={remove}
         >
           Excluir Projeto

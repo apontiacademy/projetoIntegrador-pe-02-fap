@@ -358,9 +358,10 @@ public class DeploymentService {
         return created;
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public List<DeploymentResponse> listByApplication(UUID appId, UUID userId) {
-        applicationService.findOwnedOrThrow(appId, userId);
+        // Encerra aqui os deploys perdidos: a tela bloqueia "Fazer Deploy" enquanto houver um em andamento.
+        failStaleDeploys(applicationService.findOwnedOrThrow(appId, userId), userId);
         return deploymentRepository.findByApplicationIdOrderByStartedAtDesc(appId).stream()
             .map(this::toResponse)
             .toList();

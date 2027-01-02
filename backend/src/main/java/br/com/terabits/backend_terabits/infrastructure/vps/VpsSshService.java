@@ -137,7 +137,10 @@ public class VpsSshService {
         Session session = null;
         try {
             session = openSession();
-            return executeCommand(session, "docker logs --tail " + safeLines + " " + slug + " 2>&1");
+            return executeCommand(session, String.format(
+                "if docker inspect %1$s >/dev/null 2>&1; then docker logs --tail %2$d %1$s 2>&1; "
+                    + "else echo 'Nenhum contêiner em execução. Faça um deploy concluído para ver os logs.'; fi",
+                slug, safeLines));
         } catch (Exception e) {
             throw new IllegalStateException("Falha ao obter logs do container '" + slug + "': " + e.getMessage(), e);
         } finally {
