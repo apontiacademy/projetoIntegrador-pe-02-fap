@@ -57,13 +57,14 @@ A API ficará disponível em `http://localhost:8080`.
 Para executar todos os testes unitários e de integração (requer PostgreSQL ativo):
 
     cd backend
-    ./mvnw test
+    DB_PORT=5434 sh mvnw test
 
-### Cobertura dos Testes (`12 testes executados`)
+### Cobertura dos Testes (`20 testes executados`)
 
 | Classe de Teste | Tipo | Cenários Validados |
 | :--- | :--- | :--- |
 | `TerabitsApiIntegrationTest` | Integração (`@SpringBootTest` + `MockMvc`) | Bloqueio de rotas sem JWT (`403`), registro/login, criação de app com alocação de porta `4000–4020`, cifragem AES-256-GCM no banco sem exposição no `GET /env`, validação HMAC no webhook e registro de estado de deploy |
+| `DeploymentServiceTest` | Unitário | Status dos deploys, eventos de execuções antigas ou encerradas e cancelamento de execuções no GitHub |
 | `CryptoServiceTest` | Unitário | Cifragem e decifragem AES-256-GCM, geração de IV único por operação e rejeição de `authTag` adulterada |
 | `InputSanitizerTest` | Unitário | Validação de *slugs*, chaves de variáveis de ambiente, referências Git e tags Docker contra tentativas de *Command Injection* |
 | `GitHubActionsServiceTest` | Unitário | Verificação de assinatura `X-Hub-Signature-256` (HMAC SHA-256) e rejeição de payloads adulterados |

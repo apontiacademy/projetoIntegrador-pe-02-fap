@@ -150,7 +150,9 @@ Para o login com GitHub, peça o *client secret* a quem administra o app OAuth e
 - Porta externa alocada automaticamente entre 4000 e 4020
 - Variáveis de ambiente cifradas com AES-256-GCM (a API não devolve os valores)
 - Cada usuário vê e controla apenas os próprios projetos
-- Edição e exclusão de projetos, e verificação de saúde após o deploy
+- Edição e exclusão de projetos (a exclusão funciona mesmo com um deploy em andamento e cancela a execução no GitHub)
+- Verificação de saúde após o deploy
+- Deploys sem retorno do GitHub há mais de 30 minutos são encerrados com erro
 - Criação automática do workflow e do webhook no repositório
 - Workflow com análise de segredos, build da imagem, varredura de vulnerabilidades e publicação no GHCR
 - Deploy, histórico, rollback para uma imagem anterior e logs do contêiner
@@ -168,10 +170,18 @@ Instale o [cloudflared](https://developers.cloudflare.com/cloudflare-one/connect
 
 1. Com o backend rodando, abra o túnel em outro terminal, na raiz do projeto: `python infra/scripts/tunnel.py` (no Linux, `python3`). Ele expõe somente o webhook; espere a mensagem "Túnel pronto" (cerca de 2 minutos).
 2. No painel, entre com o GitHub.
-3. Cadastre o projeto, escolhendo o repositório e a porta em que a aplicação escuta. O repositório precisa de um `Dockerfile` na raiz ou em `frontend/`.
+3. Cadastre o projeto, escolhendo o repositório e a **porta interna**, que é a porta em que a aplicação escuta dentro do contêiner (em geral, a do `EXPOSE` do `Dockerfile`: `80` para nginx). O repositório precisa de um `Dockerfile` na raiz ou em `frontend/`.
 4. Clique em **Fazer Deploy**. O Terabits cria o workflow (se não existir) e o webhook no repositório, usando o seu login.
 
 A VPS baixa a imagem sem autenticação, então o pacote no GHCR precisa ser público. Depois de subir o contêiner, a plataforma consulta `/health` (ou `/`); se não houver resposta, a versão anterior volta.
+
+### Problemas comuns
+
+| Sintoma | Causa provável | Como resolver |
+| :--- | :--- | :--- |
+| "Não passou na verificação de saúde (sem resposta na porta N)" | A porta interna do projeto não é a porta em que a aplicação escuta, ou a aplicação não iniciou | Ajuste em **Configurações > Porta interna**, salve e faça um novo deploy |
+| Deploy parado em "Em fila" | Túnel fechado ou fora do ar | Reinicie o `tunnel.py` e dispare um novo deploy |
+| Backend não conecta ao banco (`localhost:5432 refused`) | O PostgreSQL do Docker está na porta 5434 | Defina `DB_PORT=5434` |
 
 ---
 
